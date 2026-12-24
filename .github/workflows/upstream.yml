@@ -1,0 +1,58 @@
+name: Vigilar Alacritty
+
+# Cada lunes mira si hay una version nueva de Alacritty, prueba si el parche
+# encaja y abre una incidencia con el resultado.
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  vigilar:
+    runs-on: ubuntu-22.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: Buscar version nueva
+        run: |
+          . ./VERSION
+          new=$(./alacritab.sh ultima)
+          title="Nueva version de Alacritty: $new"
+          found=$(gh issue list --state all --limit 200 --json title --jq '.[].title' | grep -cxF "$title" || true)
+          if [ -n "$new" ] && [ "$new" != "$ALACRITTY" ] && [ "$found" = 0 ]; then
+            echo "new=$new" >> "$GITHUB_OUTPUT"
+            echo "title=$title" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Probar el parche
+        if: steps.v.outputs.new
+        env:
+          NEW: ${{ steps.v.outputs.new }}
+          TITLE: ${{ steps.v.outputs.title }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ pkg-config python3 libfontconfig1-dev \
+            libfreetype-dev libxcb-xfixes0-dev libxkbcommon-dev
+          rustup update stable && rustup default stable
+          if ! ./alacritab.sh actualizar "$NEW" > update.log 2>&1; then
+            result="El parche tiene **conflictos** que hay que resolver a mano."
+          elif ! ./alacritab.sh probar > update.log 2>&1; then
+            result="El parche encaja, pero **no compila o falla algun test**."
+          else
+            result="El parche **encaja y pasa los tests**."
+          fi
+          {
+            echo "$result"
+            echo
+            echo 'Para actualizar: `./alacritab.sh actualizar '"$NEW"'`'
+            echo
+            echo '```'
+            tail -40 update.log
+            echo '```'
+          } > body.md
+          gh issue create --title "$TITLE" --body-file body.md

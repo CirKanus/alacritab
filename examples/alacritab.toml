@@ -1,0 +1,58 @@
+# Ejemplo de configuracion: Breeze Dark con pestanas inclinadas abajo.
+# Copialo a ~/.config/alacritab/alacritab.toml
+
+[window]
+dimensions = { columns = 130, lines = 40 }
+
+[tabs]
+tab_bar_edge = "bottom"
+tab_bar_style = "slant"
+tab_bar_min_tabs = 1                    # 2 = ocultar la barra con una sola pestaña
+tab_title_template = "{index}: {title}"
+tab_title_max_length = 30
+
+# Pestaña activa: azul de realce de Breeze
+active_tab_foreground = "#141618"
+active_tab_background = "#3daee9"
+active_tab_font_style = "bold"
+
+# Pestañas inactivas: gris de los botones
+inactive_tab_foreground = "#a1a9b1"
+inactive_tab_background = "#31363b"
+inactive_tab_font_style = "normal"
+
+# Fondo de la barra: gris de las ventanas
+tab_bar_background = "#202326"
+
+# Colores del terminal: esquema Breeze de Konsole
+[colors.primary]
+background = "#232627"
+foreground = "#fcfcfc"
+
+[colors.cursor]
+text = "#232627"
+cursor = "#fcfcfc"
+
+[colors.selection]
+text = "#fcfcfc"
+background = "#2d5c76"
+
+[colors.normal]
+black = "#232627"
+red = "#ed1515"
+green = "#11d116"
+yellow = "#f67400"
+blue = "#1d99f3"
+magenta = "#9b59b6"
+cyan = "#1abc9c"
+white = "#fcfcfc"
+
+[colors.bright]
+black = "#7f8c8d"
+red = "#c0392b"
+green = "#1cdc9a"
+yellow = "#fdbc4b"
+blue = "#3daee9"
+magenta = "#8e44ad"
+cyan = "#16a085"
+white = "#ffffff"

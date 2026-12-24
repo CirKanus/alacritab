@@ -1,0 +1,5 @@
+#!/bin/sh
+bin="${APPDIR:-$(dirname "$(readlink -f "$0")")}/usr/bin/alacritab"
+# Que las variables de AppImage no lleguen a la shell de dentro
+unset APPDIR APPIMAGE ARGV0 OWD
+exec "$bin" "$@"
