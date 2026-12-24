@@ -1,0 +1,143 @@
+#!/bin/bash
+# Herramienta del proyecto Alacritab: Alacritty oficial + parche de pestanas.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+
+UPSTREAM=https://github.com/alacritty/alacritty.git
+PATCH=$PWD/patches/tabs.patch
+. ./VERSION
+FULL="${ALACRITTY#v}.$REVISION"
+
+die() { echo "ERROR: $*" >&2; exit 1; }
+
+usage() {
+    cat <<EOF
+Uso: ./alacritab.sh ORDEN
+
+  preparar          Descarga Alacritty $ALACRITTY en src/ y aplica las pestanas
+  guardar           Guarda en patches/tabs.patch los cambios hechos en src/
+  probar            Pasa los tests
+  compilar          Compila; el resultado queda en build/target/release/alacritab
+  appimage          Compila y crea el AppImage en dist/
+  ultima            Muestra la ultima version estable de Alacritty
+  actualizar [vX]   Cambia de version de Alacritty (por defecto, a la ultima)
+  obs CARPETA       Copia los archivos del paquete a tu carpeta de OBS
+
+Version actual: $FULL
+EOF
+}
+
+latest() {
+    git ls-remote --tags --refs "$UPSTREAM" 'v*' | sed 's|.*refs/tags/||' \
+        | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1
+}
+
+# $1 = version de destino. La version del parche tambien se descarga porque
+# git la necesita para fusionar cuando el codigo oficial ha cambiado.
+prepare() {
+    local target=$1
+    if [ -d src ]; then
+        git -C src add -A
+        git -C src diff --cached --quiet --exit-code HEAD -- 2>/dev/null \
+            || [ "$(src_diff | sha256sum)" = "$(sha256sum < "$PATCH")" ] \
+            || die "src/ tiene cambios sin guardar. Usa 'guardar' o borra src/."
+        rm -rf src
+    fi
+    git init -q src
+    git -C src remote add origin "$UPSTREAM"
+    git -C src fetch -q --depth 1 origin "refs/tags/$ALACRITTY:refs/tags/$ALACRITTY"
+    [ "$target" = "$ALACRITTY" ] \
+        || git -C src fetch -q --depth 1 origin "refs/tags/$target:refs/tags/$target"
+    git -C src -c advice.detachedHead=false checkout -q "$target"
+    git -C src apply --3way --index "$PATCH"
+}
+
+src_diff() { git -C src diff --cached --full-index --binary HEAD; }
+
+save() {
+    [ -d src ] || die "No existe src/. Ejecuta antes 'preparar'."
+    if git -C src grep -nE '^(<<<<<<<|>>>>>>>) ' -- '*.rs' '*.toml' '*.scd'; then
+        die "Quedan conflictos sin resolver en esos archivos."
+    fi
+    git -C src add -A
+    src_diff > "$PATCH.new"
+    [ -s "$PATCH.new" ] || { rm "$PATCH.new"; die "src/ no tiene ningun cambio."; }
+    mv "$PATCH.new" "$PATCH"
+    echo "Guardado en patches/tabs.patch"
+}
+
+# Copia src/ a build/ y la renombra; asi src/ solo contiene las pestanas
+stage() {
+    [ -d src ] || prepare "$ALACRITTY"
+    git -C src add -A
+    mkdir -p build
+    find build -mindepth 1 -maxdepth 1 ! -name target -exec rm -rf {} +
+    (cd src && git ls-files -z | tar --null -T - -cf -) | tar -C build -xf -
+    (cd build && bash ../rebrand.sh)
+}
+
+build() { stage; (cd build && cargo build --release --locked); }
+
+appimage() {
+    build
+    local dir=dist/AppDir arch out tool base=https://github.com/AppImage
+    arch=$(uname -m); out=dist/Alacritab-$FULL-$arch.AppImage
+    rm -rf "$dir"; mkdir -p "$dir/usr/bin" "$dir/usr/share/licenses/alacritab" tools
+    install -m755 packaging/appimage/AppRun "$dir/AppRun"
+    install -m755 build/target/release/alacritab "$dir/usr/bin/"
+    strip "$dir/usr/bin/alacritab"
+    cp build/extra/linux/Alacritab.desktop "$dir/"
+    cp assets/alacritab.svg "$dir/Alacritab.svg"
+    cp assets/alacritab.png "$dir/.DirIcon"
+    cp LICENSE-* "$dir/usr/share/licenses/alacritab/"
+    tool=tools/appimagetool-$arch
+    [ -s "$tool" ] || { curl -fL -o "$tool.tmp" "$base/appimagetool/releases/download/continuous/appimagetool-$arch.AppImage"; mv "$tool.tmp" "$tool"; }
+    [ -s "tools/runtime-$arch" ] || { curl -fL -o tools/runtime.tmp "$base/type2-runtime/releases/download/continuous/runtime-$arch"; mv tools/runtime.tmp "tools/runtime-$arch"; }
+    chmod +x "$tool"
+    ARCH=$arch "$tool" --appimage-extract-and-run --no-appstream \
+        --runtime-file "tools/runtime-$arch" "$dir" "$out"
+    rm -rf "$dir"
+    echo "Creado $out"
+}
+
+update() {
+    local new=${1:-$(latest)}
+    [ -n "$new" ] || die "No se pudo consultar la ultima version."
+    [ "$new" != "$ALACRITTY" ] || { echo "Ya estas en $ALACRITTY"; return; }
+    echo "Pasando de $ALACRITTY a $new..."
+    local ok=1
+    prepare "$new" || ok=0
+    [ "$(git -C src rev-parse HEAD)" = "$(git -C src rev-parse -q --verify "refs/tags/$new^{commit}")" ] \
+        || die "No se pudo descargar $new"
+    sed -i "s/^ALACRITTY=.*/ALACRITTY=$new/; s/^REVISION=.*/REVISION=1/" VERSION
+    if [ $ok = 0 ]; then
+        echo
+        echo "Hay conflictos. Archivos afectados:"
+        git -C src diff --name-only --diff-filter=U
+        echo "Corrigelos en src/ (busca '<<<<<<<') y ejecuta: ./alacritab.sh guardar"
+        return 1
+    fi
+    save
+    echo "Listo. Ahora: ./alacritab.sh probar"
+}
+
+obs() {
+    local dest=${1:-}
+    [ -d "$dest" ] || die "Indica la carpeta del paquete de OBS."
+    cp patches/tabs.patch rebrand.sh assets/alacritab.svg "$dest/"
+    sed "s/@TAG@/$ALACRITTY/; s/@VERSION@/$FULL/" packaging/obs/_service > "$dest/_service"
+    sed "s/@VERSION@/$FULL/" packaging/obs/alacritab.spec > "$dest/alacritab.spec"
+    echo "Copiado a $dest (version $FULL)"
+}
+
+case "${1:-}" in
+    preparar)   prepare "$ALACRITTY"; echo "Codigo listo en src/" ;;
+    guardar)    save ;;
+    probar)     stage; (cd build && cargo test --locked) ;;
+    compilar)   build ;;
+    appimage)   appimage ;;
+    ultima)     latest ;;
+    actualizar) update "${2:-}" ;;
+    obs)        obs "${2:-}" ;;
+    *)          usage ;;
+esac
