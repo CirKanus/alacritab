@@ -1,12 +1,15 @@
 #!/bin/bash
 # Convierte el codigo de Alacritty (con las pestanas) en "alacritab" para que pueda
-# convivir con el Alacritty original. Ejecutar en la raiz del codigo.
+# convivir con el Alacritty original. Ejecutar en la raiz del codigo, indicando
+# la version de Alacritab: rebrand.sh 0.17.0.6
 #
 # Se mantienen a proposito:
 #  - los nombres de los crates internos (Cargo.lock no cambia)
 #  - TERM=alacritty y las variables ALACRITTY_WINDOW_ID / ALACRITTY_LOG
 set -euo pipefail
 
+version=${1:-}
+[[ $version =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "Uso: rebrand.sh VERSION" >&2; exit 1; }
 [ -f alacritty/Cargo.toml ] || { echo "Ejecutalo en la raiz del codigo" >&2; exit 1; }
 if grep -q '^name = "alacritab"' alacritty/Cargo.toml; then
     echo "Ya estaba renombrado"; exit 0
@@ -31,6 +34,9 @@ perl -pi -e '
   $src/config/mod.rs $src/config/window.rs $src/polling/ipc.rs
 perl -pi -e 's/#\[clap\(author, about,/#[clap(name = "alacritab", author, about,/' $src/cli.rs
 
+# Version propia en "alacritab --version"
+perl -pi -e "s/env!\(\"CARGO_PKG_VERSION\"\)/\"$version\"/" alacritty/build.rs
+
 # 3. Autocompletado y entrada de menu
 mv extra/completions/alacritty.bash extra/completions/alacritab.bash
 mv extra/completions/alacritty.fish extra/completions/alacritab.fish
@@ -53,6 +59,7 @@ done
 
 # Si algun cambio futuro del original rompe el renombrado, avisar ya
 check() { grep -q -- "$1" "$2" || { echo "Renombrado incompleto: '$1' en $2" >&2; exit 1; }; }
+check "String::from(\"$version\")"  alacritty/build.rs
 check 'name = "alacritab"'         $src/cli.rs
 check 'with_prefix("alacritab")'   $src/config/mod.rs
 check 'with_prefix("alacritab")'   $src/polling/ipc.rs

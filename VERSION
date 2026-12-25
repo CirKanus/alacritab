@@ -1,4 +1,4 @@
 # Version oficial de Alacritty sobre la que se aplica el parche
 ALACRITTY=v0.17.0
 # Revision propia: subela si cambias algo sin cambiar de Alacritty
-REVISION=5
+REVISION=6

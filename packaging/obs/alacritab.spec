@@ -49,7 +49,7 @@ window class.
 
 %prep
 %autosetup -p1 -a1
-bash %{SOURCE2}
+bash %{SOURCE2} %{version}
 
 %build
 %{cargo_build}
@@ -79,7 +79,7 @@ install -Dpm0644 extra/completions/alacritab.fish \
 
 %check
 desktop-file-validate %{buildroot}%{_datadir}/applications/Alacritab.desktop
-%{buildroot}%{_bindir}/alacritab --version
+%{buildroot}%{_bindir}/alacritab --version | grep -F "%{version}"
 
 %files
 %license LICENSE-APACHE LICENSE-MIT

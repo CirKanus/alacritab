@@ -74,7 +74,7 @@ stage() {
     mkdir -p build
     find build -mindepth 1 -maxdepth 1 ! -name target -exec rm -rf {} +
     (cd src && git ls-files -z | tar --null -T - -cf -) | tar -C build -xf -
-    (cd build && bash ../rebrand.sh)
+    (cd build && bash ../rebrand.sh "$FULL")
 }
 
 build() { stage; (cd build && cargo build --release --locked); }
