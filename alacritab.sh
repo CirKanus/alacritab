@@ -19,6 +19,7 @@ Uso: ./alacritab.sh ORDEN
   probar            Pasa los tests
   compilar          Compila; el resultado queda en build/target/release/alacritab
   appimage          Compila y crea el AppImage en dist/
+  rpm               Crea el RPM en dist/ (solo en openSUSE)
   ultima            Muestra la ultima version estable de Alacritty
   actualizar [vX]   Cambia de version de Alacritty (por defecto, a la ultima)
   obs CARPETA       Copia los archivos del paquete a tu carpeta de OBS
@@ -103,6 +104,31 @@ appimage() {
     echo "Creado $out"
 }
 
+rpm_package() {
+    local top name=alacritab-$FULL
+    [ -d src ] || prepare "$ALACRITTY"
+    mkdir -p dist
+    top=$(mktemp -d "$PWD/dist/rpmbuild.XXXXXX")
+    mkdir -p "$top/SOURCES" "$top/SPECS" "$top/vendor"
+
+    # Mismos archivos que genera OBS: codigo oficial y dependencias de Rust
+    git -C src archive --prefix="$name/" HEAD | tar -C "$top/vendor" -xf -
+    tar -C "$top/vendor" --zstd -cf "$top/SOURCES/$name.tar.zst" "$name"
+    (
+        cd "$top/vendor/$name"
+        mkdir -p .cargo
+        cargo vendor --locked vendor > .cargo/config.toml
+        tar --zstd -cf "$top/SOURCES/vendor.tar.zst" vendor .cargo
+    )
+    cp patches/tabs.patch rebrand.sh assets/alacritab.svg "$top/SOURCES/"
+    sed "s/@VERSION@/$FULL/" packaging/obs/alacritab.spec > "$top/SPECS/alacritab.spec"
+
+    rpmbuild -bb --define "_topdir $top" "$top/SPECS/alacritab.spec"
+    cp "$top"/RPMS/*/"$name"-*.rpm dist/
+    rm -rf "${top:?}"
+    echo "Creado $(ls dist/"$name"-*.rpm)"
+}
+
 update() {
     local new=${1:-$(latest)}
     [ -n "$new" ] || die "No se pudo consultar la ultima version."
@@ -139,6 +165,7 @@ case "${1:-}" in
     probar)     stage; (cd build && cargo test --locked) ;;
     compilar)   build ;;
     appimage)   appimage ;;
+    rpm)        rpm_package ;;
     ultima)     latest ;;
     actualizar) update "${2:-}" ;;
     obs)        obs "${2:-}" ;;

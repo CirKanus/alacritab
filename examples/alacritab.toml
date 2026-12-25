@@ -6,7 +6,7 @@ dimensions = { columns = 130, lines = 40 }
 
 [tabs]
 tab_bar_edge = "bottom"
-tab_bar_min_tabs = 1                    # 2 = ocultar la barra con una sola pestaña
+tab_bar_min_tabs = 2                    # 1 = mostrar siempre la barra
 tab_title_template = "{index}: {title}"
 tab_title_max_length = 30
 

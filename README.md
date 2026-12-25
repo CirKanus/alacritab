@@ -29,7 +29,20 @@ La versión `0.17.0.1` es la primera revisión sobre Alacritty `0.17.0`.
 
 ## Instalar
 
-Descarga el AppImage de la sección **Releases**, dale permiso de ejecución y ábrelo.
+En la sección **Releases** hay dos archivos; elige uno.
+
+### RPM para openSUSE Tumbleweed
+
+```sh
+sudo zypper install --allow-unsigned-rpm ./alacritab-*.rpm
+```
+
+No está firmado y no se actualiza solo: para cada versión nueva hay que
+descargarlo e instalarlo otra vez.
+
+### AppImage
+
+Dale permiso de ejecución y ábrelo.
 
 Guárdalo antes en su sitio definitivo, por ejemplo `~/Applications`. Al abrirlo
 crea dos archivos, para salir en el menú y para que Plasma muestre su icono en
@@ -91,7 +104,8 @@ ejecuta `./alacritab.sh guardar`.
 
 ## Publicar
 
-La etiqueta debe coincidir con `VERSION`. GitHub crea la versión y el AppImage.
+La etiqueta debe coincidir con `VERSION`. GitHub crea la versión con el
+AppImage y el RPM.
 
 ```sh
 git commit -am "Alacritab 0.17.0.1"
