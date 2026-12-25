@@ -1,9 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <path d="M8 36V24a10 10 0 0 1 10-10h32a8 8 0 0 1 7.500 5.200L63 36z" fill="#cba6f7"/>
-  <path d="M68 36l-5-14h35a8 8 0 0 1 7.500 5.200L109 36z" fill="#6c5a8c"/>
-  <rect x="8" y="34" width="112" height="80" rx="10" fill="#1e1e2e"/>
-  <rect x="8" y="34" width="60" height="12" fill="#1e1e2e"/>
-  <path d="M8 34h112v5H8z" fill="#cba6f7"/>
-  <path d="M28 60l18 16-18 16" fill="none" stroke="#a6e3a1" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M58 93h32" stroke="#cdd6f4" stroke-width="9" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- Icono original de Alacritab, de estilo plano -->
+  <rect x="4" y="5" width="56" height="56" rx="4" opacity=".2"/>
+  <rect x="4" y="4" width="56" height="56" rx="4" fill="#3daee9"/>
+  <path d="M8 4a4 4 0 0 0-4 4v1a4 4 0 0 1 4-4h48a4 4 0 0 1 4 4V8a4 4 0 0 0-4-4z" fill="#fff" opacity=".15"/>
+  <rect x="12" y="13" width="18" height="12" rx="2" fill="#fcfcfc"/>
+  <rect x="32" y="13" width="18" height="12" rx="2" fill="#8fd0f2"/>
+  <path d="M12 21h40v28a2 2 0 0 1-2 2H14a2 2 0 0 1-2-2z" opacity=".2" transform="translate(0 1)"/>
+  <path d="M12 21h38a2 2 0 0 1 2 2v26a2 2 0 0 1-2 2H14a2 2 0 0 1-2-2z" fill="#232629"/>
+  <path d="M12 21h38a2 2 0 0 1 2 2H12z" fill="#fcfcfc"/>
+  <path d="M19 30l7 6.500-7 6.500" fill="none" stroke="#3daee9" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="31" y="41" width="13" height="4" rx="1" fill="#fcfcfc"/>
 </svg>

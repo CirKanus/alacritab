@@ -1,5 +1,5 @@
 diff --git a/alacritty/src/config/bindings.rs b/alacritty/src/config/bindings.rs
-index 25903bea8ea3b441671ad1a42e0132a63bdb7941..9c6d0531fba4ab405c0cff5270eac7fba3078295 100644
+index 25903bea8ea3b441671ad1a42e0132a63bdb7941..e946e5b09fe35e00aa5c7cc6c3e57bf2310d34dd 100644
 --- a/alacritty/src/config/bindings.rs
 +++ b/alacritty/src/config/bindings.rs
 @@ -181,6 +181,9 @@ pub enum Action {
@@ -28,7 +28,7 @@ index 25903bea8ea3b441671ad1a42e0132a63bdb7941..9c6d0531fba4ab405c0cff5270eac7fb
      /// Create a new Alacritty window.
      CreateNewWindow,
  
-@@ -558,6 +570,15 @@ fn common_keybindings() -> Vec<KeyBinding> {
+@@ -558,6 +570,24 @@ fn common_keybindings() -> Vec<KeyBinding> {
          "-",    ModifiersState::CONTROL;                                                                 Action::DecreaseFontSize;
          "+" => KeyLocation::Numpad, ModifiersState::CONTROL;                                             Action::IncreaseFontSize;
          "-" => KeyLocation::Numpad, ModifiersState::CONTROL;                                             Action::DecreaseFontSize;
@@ -41,6 +41,15 @@ index 25903bea8ea3b441671ad1a42e0132a63bdb7941..9c6d0531fba4ab405c0cff5270eac7fb
 +        ".",        ModifiersState::CONTROL | ModifiersState::SHIFT;                                     Action::MoveTabForward;
 +        ",",        ModifiersState::CONTROL | ModifiersState::SHIFT;                                     Action::MoveTabBackward;
 +        "t",        ModifiersState::CONTROL | ModifiersState::SHIFT | ModifiersState::ALT;              Action::SetTabTitle;
++        "1",        ModifiersState::ALT;                                                                 Action::SelectTab1;
++        "2",        ModifiersState::ALT;                                                                 Action::SelectTab2;
++        "3",        ModifiersState::ALT;                                                                 Action::SelectTab3;
++        "4",        ModifiersState::ALT;                                                                 Action::SelectTab4;
++        "5",        ModifiersState::ALT;                                                                 Action::SelectTab5;
++        "6",        ModifiersState::ALT;                                                                 Action::SelectTab6;
++        "7",        ModifiersState::ALT;                                                                 Action::SelectTab7;
++        "8",        ModifiersState::ALT;                                                                 Action::SelectTab8;
++        "9",        ModifiersState::ALT;                                                                 Action::SelectTab9;
      )
  }
  
@@ -230,7 +239,7 @@ index 7083dce37618d752bf0d6903e6a6da975e103618..cad83ff4ca9a93ddb7b1539fa09e305e
 +    }
  }
 diff --git a/alacritty/src/display/mod.rs b/alacritty/src/display/mod.rs
-index a651d4e0b9196350d6a40818ec785f68d779d858..776609a3a265c5ead7acbd21ad0793f4503a21fd 100644
+index a651d4e0b9196350d6a40818ec785f68d779d858..955bfa9d1138a9b789105aef2959f3a8a1582ac0 100644
 --- a/alacritty/src/display/mod.rs
 +++ b/alacritty/src/display/mod.rs
 @@ -32,28 +32,29 @@ use alacritty_terminal::index::{Column, Direction, Line, Point};
@@ -507,7 +516,7 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..776609a3a265c5ead7acbd21ad0793f4
  
          let fg = config.colors.footer_bar_foreground();
          let bg = config.colors.footer_bar_background();
-@@ -1325,6 +1418,171 @@ impl Display {
+@@ -1325,6 +1418,196 @@ impl Display {
          );
      }
  
@@ -599,26 +608,51 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..776609a3a265c5ead7acbd21ad0793f4
 +        let gap_width = (size_info.cell_width() * 0.1).round().max(1.);
 +        let mut gaps = Vec::new();
 +
++        let labels: Vec<String> = tab_titles
++            .iter()
++            .map(|(title, _)| match config.tabs.tab_title_max_length {
++                0 => format!(" {title} "),
++                max_length => {
++                    let title: String = StrShortener::new(
++                        title,
++                        max_length,
++                        ShortenDirection::Right,
++                        Some(SHORTENER),
++                    )
++                    .collect();
++                    format!(" {title} ")
++                },
++            })
++            .collect();
++
++        // Skip leading tabs when necessary to keep the active one visible.
++        let widths: Vec<usize> = labels
++            .iter()
++            .map(|label| label.chars().map(|character| character.width().unwrap_or(1)).sum())
++            .collect();
++        let active_index = tab_titles.iter().position(|(_, active)| *active).unwrap_or(0);
++        let first_tab = first_visible_tab(&widths, active_index, num_cols);
++
 +        let mut column = 0usize;
-+        for (index, (title, active)) in tab_titles.iter().enumerate() {
++        if first_tab > 0 {
++            column += self.draw_string_with_flags(
++                Point::new(line, Column(0)),
++                inactive_fg,
++                bar_bg,
++                0.0,
++                &SHORTENER.to_string(),
++                &size_info,
++                Flags::empty(),
++            );
++        }
++
++        for (index, (_, active)) in tab_titles.iter().enumerate().skip(first_tab) {
 +            if column >= num_cols {
 +                break;
 +            }
 +
-+            let title = if config.tabs.tab_title_max_length == 0 {
-+                title.clone()
-+            } else {
-+                StrShortener::new(
-+                    title,
-+                    config.tabs.tab_title_max_length,
-+                    ShortenDirection::Right,
-+                    Some(SHORTENER),
-+                )
-+                .collect()
-+            };
-+            let label = format!(" {title} ");
 +            let visible: String = StrShortener::new(
-+                &label,
++                &labels[index],
 +                num_cols.saturating_sub(column),
 +                ShortenDirection::Right,
 +                Some(SHORTENER),
@@ -679,10 +713,23 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..776609a3a265c5ead7acbd21ad0793f4
      /// Draw render timer.
      #[inline(never)]
      fn draw_render_timer(&mut self, config: &UiConfig) {
-@@ -1458,6 +1716,38 @@ impl Display {
+@@ -1458,6 +1741,51 @@ impl Display {
      }
  }
  
++/// First tab to draw so that the active one fits in the tab bar.
++///
++/// One cell is reserved for the overflow indicator when leading tabs are hidden.
++fn first_visible_tab(widths: &[usize], active: usize, num_cols: usize) -> usize {
++    let mut first = 0;
++    let mut width: usize = widths.iter().take(active + 1).sum();
++    while first < active && width + usize::from(first > 0) > num_cols {
++        width -= widths[first];
++        first += 1;
++    }
++    first
++}
++
 +fn tab_font_flags(style: TabFontStyle) -> Flags {
 +    match style {
 +        TabFontStyle::Normal => Flags::empty(),
@@ -718,7 +765,7 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..776609a3a265c5ead7acbd21ad0793f4
  impl Drop for Display {
      fn drop(&mut self) {
          // Switch OpenGL context before dropping, otherwise objects (like programs) from other
-@@ -1632,3 +1922,27 @@ fn window_size(
+@@ -1632,3 +1960,46 @@ fn window_size(
  
      PhysicalSize::new(width as u32, height as u32)
  }
@@ -744,6 +791,25 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..776609a3a265c5ead7acbd21ad0793f4
 +        let size = TermSize::new(term.columns(), term.screen_lines());
 +
 +        assert!(!term_dimensions_changed(&term, &size));
++    }
++}
++
++#[cfg(test)]
++mod tab_bar_tests {
++    use super::first_visible_tab;
++
++    #[test]
++    fn active_tab_stays_visible() {
++        // Everything fits.
++        assert_eq!(first_visible_tab(&[10, 10, 10], 2, 30), 0);
++        // Tabs after the active one never cause scrolling.
++        assert_eq!(first_visible_tab(&[10, 10, 10], 0, 15), 0);
++        // One cell is used by the overflow indicator.
++        assert_eq!(first_visible_tab(&[10, 10, 10], 2, 21), 1);
++        assert_eq!(first_visible_tab(&[10, 10, 10], 2, 20), 2);
++        // The active tab is wider than the bar.
++        assert_eq!(first_visible_tab(&[10, 50], 1, 20), 1);
++        assert_eq!(first_visible_tab(&[], 0, 20), 0);
 +    }
 +}
 diff --git a/alacritty/src/event.rs b/alacritty/src/event.rs
@@ -2576,10 +2642,10 @@ index 9de6679140d7539decbc828cb3282c246307e630..fb49b498ca3d1f84950f9a181d61fb6a
      }
  }
 diff --git a/extra/man/alacritty-bindings.5.scd b/extra/man/alacritty-bindings.5.scd
-index ff41018efcee87f6f6dd70b0f38438d287072534..501018d3b8718453c2021af040d9cfdffd5d6b22 100644
+index ff41018efcee87f6f6dd70b0f38438d287072534..8afdacbc1fc1da995e63b3f32f895589afa626f6 100644
 --- a/extra/man/alacritty-bindings.5.scd
 +++ b/extra/man/alacritty-bindings.5.scd
-@@ -436,6 +436,42 @@ configuration. See *alacritty*(5) for full configuration format documentation.
+@@ -436,6 +436,78 @@ configuration. See *alacritty*(5) for full configuration format documentation.
  :  _"Control"_
  :[
  :  _"DecreaseFontSize"_
@@ -2619,6 +2685,42 @@ index ff41018efcee87f6f6dd70b0f38438d287072534..501018d3b8718453c2021af040d9cfdf
 +:  _"Control|Shift|Alt"_
 +:[
 +:  _"SetTabTitle"_
++|  _"1"_
++:  _"Alt"_
++:[
++:  _"SelectTab1"_
++|  _"2"_
++:  _"Alt"_
++:[
++:  _"SelectTab2"_
++|  _"3"_
++:  _"Alt"_
++:[
++:  _"SelectTab3"_
++|  _"4"_
++:  _"Alt"_
++:[
++:  _"SelectTab4"_
++|  _"5"_
++:  _"Alt"_
++:[
++:  _"SelectTab5"_
++|  _"6"_
++:  _"Alt"_
++:[
++:  _"SelectTab6"_
++|  _"7"_
++:  _"Alt"_
++:[
++:  _"SelectTab7"_
++|  _"8"_
++:  _"Alt"_
++:[
++:  _"SelectTab8"_
++|  _"9"_
++:  _"Alt"_
++:[
++:  _"SelectTab9"_
  
  ## Windows only
  

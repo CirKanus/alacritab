@@ -3,6 +3,11 @@
 [Alacritty](https://github.com/alacritty/alacritty) con pestañas, cambiando lo
 mínimo. Se puede instalar junto al Alacritty original.
 
+**Alacritab existe gracias a Alacritty.** Casi todo el código es suyo; aquí solo
+se añaden las pestañas, que programó Max Kupriianov para
+[alacritty-tabs](https://github.com/xlab/alacritty-tabs). Si no las necesitas,
+usa el original.
+
 > Proyecto **no oficial**, sin relación con el equipo de Alacritty. No les
 > envíes a ellos los fallos de Alacritab.
 
@@ -61,13 +66,34 @@ opciones de Alacritty más la sección `[tabs]`; mira `examples/alacritab.toml`.
 Las pestañas son siempre rectangulares; se pueden cambiar sus colores, la letra y
 el texto.
 
-| Acción | Atajo |
+### Atajos de teclado
+
+| Pestañas | Atajo |
 |---|---|
-| Nueva pestaña | `Ctrl+Shift+T` |
-| Cerrar pestaña | `Ctrl+Shift+W` |
-| Siguiente / anterior | `Ctrl+Tab` / `Ctrl+Shift+Tab` |
-| Mover pestaña | `Ctrl+Shift+.` / `Ctrl+Shift+,` |
-| Cambiar título | `Ctrl+Shift+Alt+T` |
+| Nueva | `Ctrl+Shift+T` |
+| Cerrar | `Ctrl+Shift+W` |
+| Ir a la 1, 2… 9 | `Alt+1`, `Alt+2`… `Alt+9` |
+| Siguiente | `Ctrl+Tab` o `Ctrl+Shift+→` |
+| Anterior | `Ctrl+Shift+Tab` o `Ctrl+Shift+←` |
+| Mover adelante / atrás | `Ctrl+Shift+.` / `Ctrl+Shift+,` |
+| Cambiar el nombre | `Ctrl+Shift+Alt+T` |
+
+| Terminal | Atajo |
+|---|---|
+| Copiar / pegar | `Ctrl+Shift+C` / `Ctrl+Shift+V` |
+| Buscar adelante / atrás | `Ctrl+Shift+F` / `Ctrl+Shift+B` |
+| Agrandar / reducir la letra | `Ctrl++` / `Ctrl+-` |
+| Tamaño de letra original | `Ctrl+0` |
+
+La lista completa está en `man alacritab-bindings`. Para que un atajo llegue al
+programa que estés usando en vez de a Alacritab:
+
+```toml
+[keyboard]
+bindings = [
+  { key = "1", mods = "Alt", action = "ReceiveChar" },
+]
+```
 
 ## Compilar
 

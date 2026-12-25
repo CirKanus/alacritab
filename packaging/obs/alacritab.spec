@@ -29,6 +29,16 @@ BuildRequires:  pkgconfig(fontconfig)
 BuildRequires:  pkgconfig(freetype2)
 BuildRequires:  pkgconfig(xcb)
 BuildRequires:  pkgconfig(xkbcommon)
+# Loaded at runtime, so RPM can't detect them
+Requires:       libEGL.so.1()(64bit)
+Requires:       libwayland-client.so.0()(64bit)
+Requires:       libwayland-egl.so.1()(64bit)
+Requires:       libxkbcommon.so.0()(64bit)
+# Only used on X11
+Recommends:     libX11-xcb.so.1()(64bit)
+Recommends:     libXcursor.so.1()(64bit)
+Recommends:     libXi.so.6()(64bit)
+Recommends:     libxkbcommon-x11.so.0()(64bit)
 ExclusiveArch:  x86_64 aarch64
 
 %description
