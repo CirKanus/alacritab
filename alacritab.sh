@@ -88,6 +88,7 @@ appimage() {
     strip "$dir/usr/bin/alacritab"
     cp build/extra/linux/Alacritab.desktop "$dir/"
     cp assets/alacritab.svg "$dir/Alacritab.svg"
+    cp assets/alacritab.png "$dir/.DirIcon"
     cp LICENSE-* "$dir/usr/share/licenses/alacritab/"
     tool=tools/appimagetool-$arch
     [ -s "$tool" ] || { curl -fL -o "$tool.tmp" "$base/appimagetool/releases/download/continuous/appimagetool-$arch.AppImage"; mv "$tool.tmp" "$tool"; }
