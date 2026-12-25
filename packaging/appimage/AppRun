@@ -1,5 +1,42 @@
 #!/bin/sh
-bin="${APPDIR:-$(dirname "$(readlink -f "$0")")}/usr/bin/alacritab"
+here="${APPDIR:-$(dirname "$(readlink -f "$0")")}"
+bin="$here/usr/bin/alacritab"
+
+# Crea la entrada de menu y el icono del usuario. En Wayland, Plasma solo
+# muestra el icono de la ventana si existe un "Alacritab.desktop".
+# Se desactiva con ALACRITAB_NO_DESKTOP=1.
+integrate() {
+    [ -n "$APPIMAGE" ] && [ -z "$ALACRITAB_NO_DESKTOP" ] && [ -n "$HOME" ] || return 0
+    data="${XDG_DATA_HOME:-$HOME/.local/share}"
+    desktop="$data/applications/Alacritab.desktop"
+    icon="$data/icons/hicolor/scalable/apps/Alacritab.svg"
+
+    # Si esta instalado como paquete (OBS), ya trae los suyos
+    for dir in /usr/share /usr/local/share; do
+        [ ! -e "$dir/applications/Alacritab.desktop" ] || return 0
+    done
+    # No tocar una entrada que no haya creado el AppImage
+    if [ -e "$desktop" ] && ! grep -q '^X-Alacritab-AppImage=true' "$desktop"; then
+        return 0
+    fi
+
+    mkdir -p "${desktop%/*}" "${icon%/*}" || return 0
+    # Escapa la ruta para sed y para el formato .desktop
+    path=$(printf '%s' "$APPIMAGE" | sed 's/[\\&|]/\\&/g')
+    new=$(sed -e "s|^Exec=.*|Exec=\"$path\"|" -e "s|^TryExec=.*|TryExec=$path|" \
+        -e '/^\[Desktop Entry\]/a X-Alacritab-AppImage=true' "$here/Alacritab.desktop")
+    cmp -s "$here/Alacritab.svg" "$icon" || cp "$here/Alacritab.svg" "$icon"
+    if [ "$new" != "$(cat "$desktop" 2>/dev/null)" ]; then
+        printf '%s\n' "$new" > "$desktop"
+        if command -v kbuildsycoca6 >/dev/null; then kbuildsycoca6; fi
+    fi
+}
+
+case "$1" in
+    msg|migrate|help|-h|--help|-V|--version) ;;
+    *) (integrate) >/dev/null 2>&1 ;;
+esac
+
 # Que las variables de AppImage no lleguen a la shell de dentro
 unset APPDIR APPIMAGE ARGV0 OWD
 exec "$bin" "$@"

@@ -31,6 +31,16 @@ La versión `0.17.0.1` es la primera revisión sobre Alacritty `0.17.0`.
 
 Descarga el AppImage de la sección **Releases**, dale permiso de ejecución y ábrelo.
 
+Guárdalo antes en su sitio definitivo, por ejemplo `~/Applications`. Al abrirlo
+crea dos archivos, para salir en el menú y para que Plasma muestre su icono en
+la ventana. Si lo mueves, se corrigen al volver a abrirlo.
+
+- `~/.local/share/applications/Alacritab.desktop`
+- `~/.local/share/icons/hicolor/scalable/apps/Alacritab.svg`
+
+Para que no los cree, ábrelo con `ALACRITAB_NO_DESKTOP=1`. Si dejas de usar el
+AppImage o pasas al paquete de OBS, borra el AppImage y esos dos archivos.
+
 ## Configurar
 
 La configuración va en `~/.config/alacritab/alacritab.toml`. Admite todas las
