@@ -58,10 +58,10 @@ index 223b51c240d75ae7bbd8c6ce9d8733dbdaf99a80..76f5fe6488b9a0cb67fb2d80b3992942
  pub mod window;
 diff --git a/alacritty/src/config/tabs.rs b/alacritty/src/config/tabs.rs
 new file mode 100644
-index 0000000000000000000000000000000000000000..62515b24a52d81e7c46430176f6a6212bbb781b0
+index 0000000000000000000000000000000000000000..8426a861fa1c48e7562d429099468bf306b186e0
 --- /dev/null
 +++ b/alacritty/src/config/tabs.rs
-@@ -0,0 +1,117 @@
+@@ -0,0 +1,91 @@
 +use serde::Serialize;
 +
 +use alacritty_config_derive::ConfigDeserialize;
@@ -71,11 +71,8 @@ index 0000000000000000000000000000000000000000..62515b24a52d81e7c46430176f6a6212
 +#[derive(ConfigDeserialize, Serialize, Clone, Debug, PartialEq, Eq)]
 +pub struct Tabs {
 +    pub tab_bar_edge: TabBarEdge,
-+    pub tab_bar_style: TabBarStyle,
-+    pub tab_powerline_style: TabPowerlineStyle,
 +    pub tab_bar_min_tabs: usize,
 +    pub tab_switch_strategy: TabSwitchStrategy,
-+    pub tab_separator: String,
 +    pub tab_title_template: String,
 +    pub active_tab_title_template: Option<String>,
 +    pub tab_title_max_length: usize,
@@ -92,7 +89,7 @@ index 0000000000000000000000000000000000000000..62515b24a52d81e7c46430176f6a6212
 +impl Tabs {
 +    #[inline]
 +    pub fn display_tab_bar(&self, tab_count: usize) -> bool {
-+        self.tab_bar_style != TabBarStyle::Hidden && tab_count >= self.tab_bar_min_tabs
++        tab_count >= self.tab_bar_min_tabs
 +    }
 +}
 +
@@ -100,11 +97,8 @@ index 0000000000000000000000000000000000000000..62515b24a52d81e7c46430176f6a6212
 +    fn default() -> Self {
 +        Self {
 +            tab_bar_edge: Default::default(),
-+            tab_bar_style: Default::default(),
-+            tab_powerline_style: Default::default(),
 +            tab_bar_min_tabs: 2,
 +            tab_switch_strategy: Default::default(),
-+            tab_separator: String::from(" | "),
 +            tab_title_template: String::from("{title}"),
 +            active_tab_title_template: None,
 +            tab_title_max_length: 0,
@@ -126,26 +120,6 @@ index 0000000000000000000000000000000000000000..62515b24a52d81e7c46430176f6a6212
 +    Top,
 +    #[default]
 +    Bottom,
-+}
-+
-+#[derive(ConfigDeserialize, Serialize, Default, Clone, Copy, Debug, PartialEq, Eq)]
-+#[serde(rename_all = "lowercase")]
-+pub enum TabBarStyle {
-+    Hidden,
-+    Separator,
-+    Slant,
-+    #[default]
-+    Powerline,
-+    Fade,
-+}
-+
-+#[derive(ConfigDeserialize, Serialize, Default, Clone, Copy, Debug, PartialEq, Eq)]
-+#[serde(rename_all = "lowercase")]
-+pub enum TabPowerlineStyle {
-+    #[default]
-+    Angled,
-+    Slanted,
-+    Round,
 +}
 +
 +#[derive(ConfigDeserialize, Serialize, Default, Clone, Copy, Debug, PartialEq, Eq)]
@@ -256,7 +230,7 @@ index 7083dce37618d752bf0d6903e6a6da975e103618..cad83ff4ca9a93ddb7b1539fa09e305e
 +    }
  }
 diff --git a/alacritty/src/display/mod.rs b/alacritty/src/display/mod.rs
-index a651d4e0b9196350d6a40818ec785f68d779d858..44dd638d32320d57731e918fc6faefae6b3fdff0 100644
+index a651d4e0b9196350d6a40818ec785f68d779d858..776609a3a265c5ead7acbd21ad0793f4503a21fd 100644
 --- a/alacritty/src/display/mod.rs
 +++ b/alacritty/src/display/mod.rs
 @@ -32,28 +32,29 @@ use alacritty_terminal::index::{Column, Direction, Line, Point};
@@ -271,7 +245,7 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..44dd638d32320d57731e918fc6faefae
 -use crate::config::UiConfig;
  use crate::config::debug::RendererPreference;
  use crate::config::font::Font;
-+use crate::config::tabs::{TabBarEdge, TabBarStyle, TabFontStyle, TabPowerlineStyle};
++use crate::config::tabs::{TabBarEdge, TabFontStyle};
  use crate::config::window::Dimensions;
  #[cfg(not(windows))]
  use crate::config::window::StartupMode;
@@ -533,7 +507,7 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..44dd638d32320d57731e918fc6faefae
  
          let fg = config.colors.footer_bar_foreground();
          let bg = config.colors.footer_bar_background();
-@@ -1325,6 +1418,341 @@ impl Display {
+@@ -1325,6 +1418,171 @@ impl Display {
          );
      }
  
@@ -590,8 +564,6 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..44dd638d32320d57731e918fc6faefae
 +        } else {
 +            bar_bg
 +        };
-+        let visible_bar_bg =
-+            blend_rgb(config.colors.primary.background, rendered_bar_bg, translucent_alpha);
 +        let active_fg =
 +            config.tabs.active_tab_foreground.unwrap_or(config.colors.footer_bar_foreground());
 +        let active_bg =
@@ -612,7 +584,7 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..44dd638d32320d57731e918fc6faefae
 +        self.damage_tracker.next_frame().add_viewport_rect(&size_info, 0, y, width, height);
 +
 +        let metrics = self.glyph_cache.font_metrics();
-+        let mut rects = vec![RenderRect::new(
++        let rects = vec![RenderRect::new(
 +            0.,
 +            y as f32,
 +            width as f32,
@@ -621,145 +593,12 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..44dd638d32320d57731e918fc6faefae
 +            translucent_alpha,
 +        )];
 +
-+        if config.tabs.tab_bar_style == TabBarStyle::Slant {
-+            let mut column = 0usize;
-+
-+            for (index, (title, active)) in tab_titles.iter().enumerate() {
-+                if column >= num_cols {
-+                    break;
-+                }
-+
-+                let tab_bg = if *active {
-+                    active_bg
-+                } else {
-+                    inactive_bg
-+                };
-+                let rendered_tab_bg = if *active {
-+                    tab_bg
-+                } else {
-+                    blend_rgb(config.colors.primary.background, tab_bg, translucent_alpha)
-+                };
-+                let next_bg = tab_titles
-+                    .get(index + 1)
-+                    .map(|(_, active)| {
-+                        if *active {
-+                            active_bg
-+                        } else {
-+                            blend_rgb(config.colors.primary.background, inactive_bg, translucent_alpha)
-+                        }
-+                    })
-+                    .unwrap_or(visible_bar_bg);
-+                let needs_separator = rendered_tab_bg != next_bg;
-+                let reserve = usize::from(needs_separator);
-+                let visible: String = StrShortener::new(
-+                    &format!(" {title} "),
-+                    num_cols.saturating_sub(column + reserve),
-+                    ShortenDirection::Right,
-+                    Some(SHORTENER),
-+                )
-+                .collect();
-+                let width_cells: usize =
-+                    visible.chars().map(|character| character.width().unwrap_or(1)).sum();
-+
-+                if width_cells == 0 {
-+                    break;
-+                }
-+
-+                let body_x = size_info.padding_x() + size_info.cell_width() * column as f32;
-+                let body_width = size_info.cell_width() * width_cells as f32;
-+                rects.push(RenderRect::new(
-+                    body_x,
-+                    y as f32,
-+                    body_width,
-+                    height as f32,
-+                    rendered_tab_bg,
-+                    1.0,
-+                ));
-+
-+                if needs_separator {
-+                    let separator_x = body_x + body_width;
-+                    add_slanted_separator_rects(
-+                        &mut rects,
-+                        separator_x,
-+                        y as f32,
-+                        size_info.cell_width(),
-+                        height as f32,
-+                        rendered_tab_bg,
-+                        next_bg,
-+                    );
-+                }
-+
-+                self.tab_hit_boxes.push(TabHitBox {
-+                    index,
-+                    x: body_x as i32,
-+                    y,
-+                    width: (size_info.cell_width() * (width_cells + reserve) as f32) as i32,
-+                    height,
-+                });
-+
-+                column += width_cells + reserve;
-+            }
-+
-+            self.renderer.draw_rects(&size_info, &metrics, rects);
-+
-+            let mut column = 0usize;
-+            for (index, (title, active)) in tab_titles.iter().enumerate() {
-+                if column >= num_cols {
-+                    break;
-+                }
-+
-+                let (tab_fg, tab_bg, font_style) = if *active {
-+                    (active_fg, active_bg, config.tabs.active_tab_font_style)
-+                } else {
-+                    (inactive_fg, inactive_bg, config.tabs.inactive_tab_font_style)
-+                };
-+                let rendered_tab_bg = if *active {
-+                    tab_bg
-+                } else {
-+                    blend_rgb(config.colors.primary.background, tab_bg, translucent_alpha)
-+                };
-+                let next_bg = tab_titles
-+                    .get(index + 1)
-+                    .map(|(_, active)| {
-+                        if *active {
-+                            active_bg
-+                        } else {
-+                            blend_rgb(config.colors.primary.background, inactive_bg, translucent_alpha)
-+                        }
-+                    })
-+                    .unwrap_or(visible_bar_bg);
-+                let reserve = usize::from(rendered_tab_bg != next_bg);
-+                let visible: String = StrShortener::new(
-+                    &format!(" {title} "),
-+                    num_cols.saturating_sub(column + reserve),
-+                    ShortenDirection::Right,
-+                    Some(SHORTENER),
-+                )
-+                .collect();
-+                let width_cells: usize =
-+                    visible.chars().map(|character| character.width().unwrap_or(1)).sum();
-+
-+                if width_cells == 0 {
-+                    break;
-+                }
-+
-+                self.draw_string_with_flags(
-+                    Point::new(line, Column(column)),
-+                    tab_fg,
-+                    rendered_tab_bg,
-+                    0.0,
-+                    &visible,
-+                    &size_info,
-+                    tab_font_flags(font_style),
-+                );
-+                column += width_cells + reserve;
-+            }
-+
-+            self.renderer.set_viewport(&self.size_info);
-+            return;
-+        }
-+
 +        self.renderer.draw_rects(&size_info, &metrics, rects);
++
++        // Thin gaps in the bar color keep neighboring tabs apart.
++        let gap_width = (size_info.cell_width() * 0.1).round().max(1.);
++        let mut gaps = Vec::new();
++
 +        let mut column = 0usize;
 +        for (index, (title, active)) in tab_titles.iter().enumerate() {
 +            if column >= num_cols {
@@ -778,21 +617,9 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..44dd638d32320d57731e918fc6faefae
 +                .collect()
 +            };
 +            let label = format!(" {title} ");
-+            let reserve = match config.tabs.tab_bar_style {
-+                TabBarStyle::Powerline => 1,
-+                TabBarStyle::Hidden => 0,
-+                TabBarStyle::Separator | TabBarStyle::Fade => {
-+                    if index + 1 < tab_titles.len() {
-+                        config.tabs.tab_separator.chars().count()
-+                    } else {
-+                        0
-+                    }
-+                },
-+                TabBarStyle::Slant => 0,
-+            };
 +            let visible: String = StrShortener::new(
 +                &label,
-+                num_cols.saturating_sub(column + reserve),
++                num_cols.saturating_sub(column),
 +                ShortenDirection::Right,
 +                Some(SHORTENER),
 +            )
@@ -824,58 +651,35 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..44dd638d32320d57731e918fc6faefae
 +                tab_font_flags(font_style),
 +            );
 +
-+            let separator_width = match config.tabs.tab_bar_style {
-+                TabBarStyle::Powerline => {
-+                    let next_bg = tab_titles
-+                        .get(index + 1)
-+                        .map(|(_, active)| if *active { active_bg } else { inactive_bg })
-+                        .unwrap_or(bar_bg);
-+                    let separator = if index + 1 < tab_titles.len() {
-+                        powerline_separator(config.tabs.tab_powerline_style)
-+                    } else {
-+                        trailing_powerline_separator(config.tabs.tab_powerline_style)
-+                    }
-+                    .to_string();
-+                    self.draw_string_with_flags(
-+                        Point::new(line, Column(column)),
-+                        tab_bg,
-+                        next_bg,
-+                        if next_bg == bar_bg { translucent_alpha } else { 1.0 },
-+                        &separator,
-+                        &size_info,
-+                        Flags::empty(),
-+                    )
-+                },
-+                TabBarStyle::Separator | TabBarStyle::Fade if index + 1 < tab_titles.len() => self
-+                    .draw_string_with_flags(
-+                        Point::new(line, Column(column)),
-+                        inactive_fg,
-+                        bar_bg,
-+                        translucent_alpha,
-+                        &config.tabs.tab_separator,
-+                        &size_info,
-+                        Flags::empty(),
-+                    ),
-+                _ => 0,
-+            };
-+            column += separator_width;
++            if index + 1 < tab_titles.len() {
++                let end = size_info.padding_x() + size_info.cell_width() * column as f32;
++                gaps.push(RenderRect::new(
++                    end - gap_width,
++                    y as f32,
++                    gap_width,
++                    height as f32,
++                    rendered_bar_bg,
++                    1.0,
++                ));
++            }
 +
 +            self.tab_hit_boxes.push(TabHitBox {
 +                index,
 +                x: (size_info.padding_x() + size_info.cell_width() * hit_box_column as f32) as i32,
 +                y,
-+                width: (size_info.cell_width() * (width_cells + separator_width) as f32) as i32,
++                width: (size_info.cell_width() * width_cells as f32) as i32,
 +                height,
 +            });
 +        }
 +
++        self.renderer.draw_rects(&size_info, &metrics, gaps);
 +        self.renderer.set_viewport(&self.size_info);
 +    }
 +
      /// Draw render timer.
      #[inline(never)]
      fn draw_render_timer(&mut self, config: &UiConfig) {
-@@ -1458,6 +1886,138 @@ impl Display {
+@@ -1458,6 +1716,38 @@ impl Display {
      }
  }
  
@@ -888,41 +692,12 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..44dd638d32320d57731e918fc6faefae
 +    }
 +}
 +
-+fn powerline_separator(style: TabPowerlineStyle) -> char {
-+    match style {
-+        TabPowerlineStyle::Angled => '\u{e0b0}',
-+        TabPowerlineStyle::Slanted => '\u{e0bc}',
-+        TabPowerlineStyle::Round => '\u{e0b4}',
-+    }
-+}
-+
-+fn trailing_powerline_separator(style: TabPowerlineStyle) -> char {
-+    match style {
-+        TabPowerlineStyle::Angled => '\u{e0b0}',
-+        TabPowerlineStyle::Slanted => '\u{e0be}',
-+        TabPowerlineStyle::Round => '\u{e0b4}',
-+    }
-+}
-+
 +fn tab_bar_background_alpha(window_opacity: f32) -> f32 {
 +    if window_opacity >= 1.0 {
 +        1.0
 +    } else {
 +        (window_opacity * 0.35).clamp(0.08, 0.35)
 +    }
-+}
-+
-+fn blend_rgb(lhs: Rgb, rhs: Rgb, factor: f32) -> Rgb {
-+    let factor = factor.clamp(0.0, 1.0);
-+    let inv = 1.0 - factor;
-+    let (lr, lg, lb) = lhs.as_tuple();
-+    let (rr, rg, rb) = rhs.as_tuple();
-+
-+    Rgb::new(
-+        (lr as f32 * inv + rr as f32 * factor).round() as u8,
-+        (lg as f32 * inv + rg as f32 * factor).round() as u8,
-+        (lb as f32 * inv + rb as f32 * factor).round() as u8,
-+    )
 +}
 +
 +fn darken_rgb(color: Rgb, factor: f32) -> Rgb {
@@ -935,77 +710,6 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..44dd638d32320d57731e918fc6faefae
 +    )
 +}
 +
-+fn add_slanted_separator_rects(
-+    rects: &mut Vec<RenderRect>,
-+    x: f32,
-+    y: f32,
-+    width: f32,
-+    height: f32,
-+    left_color: Rgb,
-+    right_color: Rgb,
-+) {
-+    let strip_count = ((height * 2.0).round() as i32).max(1);
-+    let strip_height = height / strip_count as f32;
-+
-+    for strip in 0..strip_count {
-+        let progress = (strip as f32 + 0.5) / strip_count as f32;
-+        let boundary = x + (1.0 - progress) * width;
-+        add_antialiased_strip(rects, x, y + strip as f32 * strip_height, boundary, strip_height, left_color);
-+        add_antialiased_strip(
-+            rects,
-+            boundary,
-+            y + strip as f32 * strip_height,
-+            x + width,
-+            strip_height,
-+            right_color,
-+        );
-+    }
-+}
-+
-+fn add_antialiased_strip(
-+    rects: &mut Vec<RenderRect>,
-+    left: f32,
-+    y: f32,
-+    right: f32,
-+    height: f32,
-+    color: Rgb,
-+) {
-+    if right <= left || height <= 0.0 {
-+        return;
-+    }
-+
-+    let left_floor = left.floor();
-+    let right_floor = right.floor();
-+    let left_partial = left.fract() > f32::EPSILON;
-+    let right_partial = right.fract() > f32::EPSILON;
-+
-+    if left_floor == right_floor {
-+        rects.push(RenderRect::new(left_floor, y, 1.0, height, color, (right - left).clamp(0.0, 1.0)));
-+        return;
-+    }
-+
-+    if left_partial {
-+        rects.push(RenderRect::new(
-+            left_floor,
-+            y,
-+            1.0,
-+            height,
-+            color,
-+            (left_floor + 1.0 - left).clamp(0.0, 1.0),
-+        ));
-+    }
-+
-+    let full_start = if left_partial { left_floor + 1.0 } else { left_floor };
-+    let full_end = right_floor;
-+    if full_end > full_start {
-+        rects.push(RenderRect::new(full_start, y, full_end - full_start, height, color, 1.0));
-+    }
-+
-+    if right_partial {
-+        rects.push(RenderRect::new(right_floor, y, 1.0, height, color, right.fract()));
-+    }
-+}
-+
 +fn format_search_prompt(label: &str, value: &str, max_width: usize) -> String {
 +    let text = format!("{label}{value}_");
 +    format!("{text:<max_width$}")
@@ -1014,7 +718,7 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..44dd638d32320d57731e918fc6faefae
  impl Drop for Display {
      fn drop(&mut self) {
          // Switch OpenGL context before dropping, otherwise objects (like programs) from other
-@@ -1632,3 +2192,27 @@ fn window_size(
+@@ -1632,3 +1922,27 @@ fn window_size(
  
      PhysicalSize::new(width as u32, height as u32)
  }
@@ -2919,10 +2623,10 @@ index ff41018efcee87f6f6dd70b0f38438d287072534..501018d3b8718453c2021af040d9cfdf
  ## Windows only
  
 diff --git a/extra/man/alacritty.5.scd b/extra/man/alacritty.5.scd
-index 06b43d0824910ee9d48806fd5a927fda797dd297..a9073f496cf4f5cbbad15a74dedbcb3332aae108 100644
+index 06b43d0824910ee9d48806fd5a927fda797dd297..81f3c5700708bff55ef754850df7c4cfa1516e6f 100644
 --- a/extra/man/alacritty.5.scd
 +++ b/extra/man/alacritty.5.scd
-@@ -625,6 +625,208 @@ Windows: _"powershell"_
+@@ -625,6 +625,174 @@ Windows: _"powershell"_
  
  	Default: _"OnlyCopy"_
  
@@ -2948,7 +2652,7 @@ index 06b43d0824910ee9d48806fd5a927fda797dd297..a9073f496cf4f5cbbad15a74dedbcb33
 +While editing a title, _Enter_ confirms it, _Escape_ cancels it, _Backspace_
 +deletes the previous character, and _Control|W_ deletes the previous word.
 +
-+The tab bar is shown only when *tab_bar_style* is not _"hidden"_ and the number
++Tabs are always rectangular. The tab bar is shown only when the number
 +of open tabs is at least *tab_bar_min_tabs*.
 +
 +*tab_bar_edge* = _"top"_ | _"bottom"_
@@ -2956,29 +2660,6 @@ index 06b43d0824910ee9d48806fd5a927fda797dd297..a9073f496cf4f5cbbad15a74dedbcb33
 +	Side of the window used for the tab bar.
 +
 +	Default: _"bottom"_
-+
-+*tab_bar_style* = _"hidden"_ | _"separator"_ | _"slant"_ | _"powerline"_ | _"fade"_
-+
-+	Visual style used to render tabs.
-+
-+	*Hidden*
-+		Disable the tab bar completely.
-+	*Separator*
-+		Render text tabs separated by *tab_separator*.
-+	*Slant*
-+		Render slanted tab backgrounds.
-+	*Powerline*
-+		Render powerline-shaped separators.
-+	*Fade*
-+		Render text tabs separated by *tab_separator* on top of the bar background.
-+
-+	Default: _"powerline"_
-+
-+*tab_powerline_style* = _"angled"_ | _"slanted"_ | _"round"_
-+
-+	Separator glyph style used by the _"Powerline"_ tab bar style.
-+
-+	Default: _"angled"_
 +
 +*tab_bar_min_tabs* = _<integer>_
 +
@@ -3000,12 +2681,6 @@ index 06b43d0824910ee9d48806fd5a927fda797dd297..a9073f496cf4f5cbbad15a74dedbcb33
 +		Select the last tab in the tab list.
 +
 +	Default: _"previous"_
-+
-+*tab_separator* = _"<string>"_
-+
-+	Text separator used by the _"Separator"_ and _"Fade"_ styles.
-+
-+	Default: _" | "_
 +
 +*tab_title_template* = _"<string>"_
 +
@@ -3090,14 +2765,12 @@ index 06b43d0824910ee9d48806fd5a927fda797dd297..a9073f496cf4f5cbbad15a74dedbcb33
 +		Default: _true_
 +
 +Example:
-+	This example places a slanted tab bar at the top, keeps it visible even with
++	This example places a tab bar at the top, keeps it visible even with
 +	a single tab, uses a purple active tab with italic text, dark inactive tabs,
 +	and enables mouse hover/click interaction.
 +
 +	*[tabs]*++
 +tab_bar_edge = _"top"_++
-+tab_bar_style = _"slant"_++
-+tab_powerline_style = _"slanted"_++
 +tab_bar_min_tabs = _1_++
 +tab_switch_strategy = _"previous"_++
 +tab_title_template = _"{title}"_++
@@ -3109,9 +2782,6 @@ index 06b43d0824910ee9d48806fd5a927fda797dd297..a9073f496cf4f5cbbad15a74dedbcb33
 +inactive_tab_font_style = _"normal"_++
 +tab_bar_background = _"#11111b"_++
 +mouse = { enabled = _true_, hover = _true_ }
-+
-+	With the _"slant"_ style, *tab_powerline_style* is ignored, so keeping it in
-+	the example is harmless but not required.
 +
 +	Example tab-related key bindings based on the same configuration:
 +
@@ -3131,7 +2801,7 @@ index 06b43d0824910ee9d48806fd5a927fda797dd297..a9073f496cf4f5cbbad15a74dedbcb33
  # MOUSE
  
  This section documents the *[mouse]* table of the configuration file.
-@@ -841,6 +1043,40 @@ _https://docs.rs/winit/latest/winit/keyboard/enum.Key.html#variant.Dead_
+@@ -841,6 +1009,40 @@ _https://docs.rs/winit/latest/winit/keyboard/enum.Key.html#variant.Dead_
  			Spawn a new instance of Alacritty.
  		*CreateNewWindow*
  			Create a new Alacritty window.
@@ -3172,7 +2842,7 @@ index 06b43d0824910ee9d48806fd5a927fda797dd297..a9073f496cf4f5cbbad15a74dedbcb33
  		*ToggleFullscreen*
  			Toggle fullscreen.
  		*ToggleMaximized*
-@@ -961,32 +1197,6 @@ _https://docs.rs/winit/latest/winit/keyboard/enum.Key.html#variant.Dead_
+@@ -961,32 +1163,6 @@ _https://docs.rs/winit/latest/winit/keyboard/enum.Key.html#variant.Dead_
  			Enter fullscreen without occupying another space.
  		*HideOtherApplications*
  			Hide all windows other than Alacritty.

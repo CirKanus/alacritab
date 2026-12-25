@@ -1,4 +1,4 @@
-# Ejemplo de configuracion: Breeze Dark con pestanas inclinadas abajo.
+# Ejemplo de configuracion: Breeze Dark con pestanas abajo.
 # Copialo a ~/.config/alacritab/alacritab.toml
 
 [window]
@@ -6,7 +6,6 @@ dimensions = { columns = 130, lines = 40 }
 
 [tabs]
 tab_bar_edge = "bottom"
-tab_bar_style = "slant"
 tab_bar_min_tabs = 1                    # 2 = ocultar la barra con una sola pestaña
 tab_title_template = "{index}: {title}"
 tab_title_max_length = 30

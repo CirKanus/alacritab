@@ -45,6 +45,8 @@ AppImage o pasas al paquete de OBS, borra el AppImage y esos dos archivos.
 
 La configuración va en `~/.config/alacritab/alacritab.toml`. Admite todas las
 opciones de Alacritty más la sección `[tabs]`; mira `examples/alacritab.toml`.
+Las pestañas son siempre rectangulares; se pueden cambiar sus colores, la letra y
+el texto.
 
 | Acción | Atajo |
 |---|---|

@@ -86,6 +86,9 @@ appimage() {
     install -m755 packaging/appimage/AppRun "$dir/AppRun"
     install -m755 build/target/release/alacritab "$dir/usr/bin/"
     strip "$dir/usr/bin/alacritab"
+    # Sin la FreeType del sistema no se ven los emojis en color
+    readelf -d "$dir/usr/bin/alacritab" | grep -q 'libfreetype\.so' \
+        || die "FreeType ha quedado incrustada: hace falta freetype2 >= 24.3.18 (pkg-config)."
     cp build/extra/linux/Alacritab.desktop "$dir/"
     cp assets/alacritab.svg "$dir/Alacritab.svg"
     cp assets/alacritab.png "$dir/.DirIcon"
