@@ -13,6 +13,7 @@ Source0:        %{name}-%{version}.tar.zst
 Source1:        vendor.tar.zst
 Source2:        rebrand.sh
 Source3:        alacritab.svg
+Source4:        alacritab.png
 Patch0:         tabs.patch
 BuildRequires:  cargo-packaging
 BuildRequires:  cmake
@@ -49,7 +50,7 @@ window class.
 
 %prep
 %autosetup -p1 -a1
-bash %{SOURCE2} %{version}
+bash %{SOURCE2} %{version} %{SOURCE4}
 
 %build
 %{cargo_build}

@@ -1,5 +1,5 @@
 diff --git a/alacritty/src/config/bindings.rs b/alacritty/src/config/bindings.rs
-index 25903bea8ea3b441671ad1a42e0132a63bdb7941..e946e5b09fe35e00aa5c7cc6c3e57bf2310d34dd 100644
+index 25903bea8ea3b441671ad1a42e0132a63bdb7941..0a430c58e9eeedc17e66f5d5fde8241dc8b5f677 100644
 --- a/alacritty/src/config/bindings.rs
 +++ b/alacritty/src/config/bindings.rs
 @@ -181,6 +181,9 @@ pub enum Action {
@@ -38,8 +38,8 @@ index 25903bea8ea3b441671ad1a42e0132a63bdb7941..e946e5b09fe35e00aa5c7cc6c3e57bf2
 +        Tab,        ModifiersState::CONTROL | ModifiersState::SHIFT;                                     Action::SelectPreviousTab;
 +        "t",        ModifiersState::CONTROL | ModifiersState::SHIFT;                                     Action::CreateNewTab;
 +        "w",        ModifiersState::CONTROL | ModifiersState::SHIFT;                                     Action::CloseTab;
-+        ".",        ModifiersState::CONTROL | ModifiersState::SHIFT;                                     Action::MoveTabForward;
-+        ",",        ModifiersState::CONTROL | ModifiersState::SHIFT;                                     Action::MoveTabBackward;
++        PageDown,   ModifiersState::CONTROL | ModifiersState::SHIFT;                                     Action::MoveTabForward;
++        PageUp,     ModifiersState::CONTROL | ModifiersState::SHIFT;                                     Action::MoveTabBackward;
 +        "t",        ModifiersState::CONTROL | ModifiersState::SHIFT | ModifiersState::ALT;              Action::SetTabTitle;
 +        "1",        ModifiersState::ALT;                                                                 Action::SelectTab1;
 +        "2",        ModifiersState::ALT;                                                                 Action::SelectTab2;
@@ -237,19 +237,9 @@ index 303eef9cf10c566bdf159bdae2ae31f81e4e63a8..346d03c20c8be76be03b1bf674c5b779
      fn damage_rect_math() {
          let rect_side = 10;
 diff --git a/alacritty/src/display/hint.rs b/alacritty/src/display/hint.rs
-index 7083dce37618d752bf0d6903e6a6da975e103618..cad83ff4ca9a93ddb7b1539fa09e305e4a840d32 100644
+index 7083dce37618d752bf0d6903e6a6da975e103618..90a74f733652907d88c6f45f66390e389c114399 100644
 --- a/alacritty/src/display/hint.rs
 +++ b/alacritty/src/display/hint.rs
-@@ -13,8 +13,8 @@ use alacritty_terminal::term::cell::Hyperlink;
- use alacritty_terminal::term::search::{Match, RegexIter, RegexSearch};
- use alacritty_terminal::term::{Term, TermMode};
- 
--use crate::config::UiConfig;
- use crate::config::ui_config::{Hint, HintAction};
-+use crate::config::UiConfig;
- 
- /// Maximum number of linewraps followed outside of the viewport during search highlighting.
- pub const MAX_SEARCH_LINES: usize = 100;
 @@ -426,6 +426,13 @@ pub fn highlighted_at<T>(
  ///
  /// This will only return contiguous cells, even if another hyperlink with the same ID exists.
@@ -278,43 +268,17 @@ index 7083dce37618d752bf0d6903e6a6da975e103618..cad83ff4ca9a93ddb7b1539fa09e305e
 +    }
  }
 diff --git a/alacritty/src/display/mod.rs b/alacritty/src/display/mod.rs
-index a651d4e0b9196350d6a40818ec785f68d779d858..f3a346904b6ff96338591c33dda1df594b90363f 100644
+index a651d4e0b9196350d6a40818ec785f68d779d858..60fdbe43a706ed0cc1ea329567e0fcc308b16387 100644
 --- a/alacritty/src/display/mod.rs
 +++ b/alacritty/src/display/mod.rs
-@@ -32,28 +32,29 @@ use alacritty_terminal::index::{Column, Direction, Line, Point};
- use alacritty_terminal::selection::Selection;
- use alacritty_terminal::term::cell::Flags;
- use alacritty_terminal::term::{
--    self, LineDamageBounds, MIN_COLUMNS, MIN_SCREEN_LINES, Term, TermDamage, TermMode,
-+    self, LineDamageBounds, Term, TermDamage, TermMode, MIN_COLUMNS, MIN_SCREEN_LINES,
- };
- use alacritty_terminal::vte::ansi::{CursorShape, NamedColor};
- 
--use crate::config::UiConfig;
+@@ -39,6 +39,7 @@ use alacritty_terminal::vte::ansi::{CursorShape, NamedColor};
+ use crate::config::UiConfig;
  use crate::config::debug::RendererPreference;
  use crate::config::font::Font;
 +use crate::config::tabs::{TabBarEdge, TabFontStyle};
  use crate::config::window::Dimensions;
  #[cfg(not(windows))]
  use crate::config::window::StartupMode;
-+use crate::config::UiConfig;
- use crate::display::bell::VisualBell;
- use crate::display::color::{List, Rgb};
- use crate::display::content::{RenderableContent, RenderableCursor};
- use crate::display::cursor::IntoRects;
--use crate::display::damage::{DamageTracker, damage_y_to_viewport_y};
-+use crate::display::damage::{damage_y_to_viewport_y, DamageTracker};
- use crate::display::hint::{HintMatch, HintState};
- use crate::display::meter::Meter;
- use crate::display::window::Window;
- use crate::event::{Event, EventType, Mouse, SearchState};
- use crate::message_bar::{MessageBuffer, MessageType};
- use crate::renderer::rects::{RenderLine, RenderLines, RenderRect};
--use crate::renderer::{self, GlyphCache, Renderer, platform};
-+use crate::renderer::{self, platform, GlyphCache, Renderer};
- use crate::scheduler::{Scheduler, TimerId, Topic};
- use crate::string::{ShortenDirection, StrShortener};
- 
 @@ -161,6 +162,9 @@ pub struct SizeInfo<T = f32> {
      /// Vertical window padding.
      padding_y: T,
@@ -565,7 +529,7 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..f3a346904b6ff96338591c33dda1df59
  
          let fg = config.colors.footer_bar_foreground();
          let bg = config.colors.footer_bar_background();
-@@ -1325,6 +1421,196 @@ impl Display {
+@@ -1325,6 +1421,197 @@ impl Display {
          );
      }
  
@@ -611,7 +575,8 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..f3a346904b6ff96338591c33dda1df59
 +            size_info.padding_y -= size_info.cell_height();
 +        }
 +
-+        self.renderer.set_viewport(&size_info);
++        // Update the projection together with the viewport, to avoid stretching the text.
++        self.renderer.resize(&size_info);
 +
 +        let num_cols = self.size_info.columns();
 +        let default_bar_bg = config.colors.primary.background * 0.8;
@@ -756,13 +721,13 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..f3a346904b6ff96338591c33dda1df59
 +        }
 +
 +        self.renderer.draw_rects(&size_info, &metrics, gaps);
-+        self.renderer.set_viewport(&self.size_info);
++        self.renderer.resize(&self.size_info);
 +    }
 +
      /// Draw render timer.
      #[inline(never)]
      fn draw_render_timer(&mut self, config: &UiConfig) {
-@@ -1458,6 +1744,51 @@ impl Display {
+@@ -1458,6 +1745,51 @@ impl Display {
      }
  }
  
@@ -814,7 +779,7 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..f3a346904b6ff96338591c33dda1df59
  impl Drop for Display {
      fn drop(&mut self) {
          // Switch OpenGL context before dropping, otherwise objects (like programs) from other
-@@ -1632,3 +1963,46 @@ fn window_size(
+@@ -1632,3 +1964,46 @@ fn window_size(
  
      PhysicalSize::new(width as u32, height as u32)
  }
@@ -862,7 +827,7 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..f3a346904b6ff96338591c33dda1df59
 +    }
 +}
 diff --git a/alacritty/src/event.rs b/alacritty/src/event.rs
-index 46ecdadd454f2dc577f07be71fa92c3bdd96035b..0dc941b99c4909aab242ebdfe1757bac17dcf728 100644
+index 46ecdadd454f2dc577f07be71fa92c3bdd96035b..0579ce7ffd014a25fbba498b6fa3356f9fe957b5 100644
 --- a/alacritty/src/event.rs
 +++ b/alacritty/src/event.rs
 @@ -287,8 +287,10 @@ impl ApplicationHandler<Event> for Processor {
@@ -1002,7 +967,7 @@ index 46ecdadd454f2dc577f07be71fa92c3bdd96035b..0dc941b99c4909aab242ebdfe1757bac
                      );
                  }
              },
-@@ -520,18 +524,33 @@ impl ApplicationHandler<Event> for Processor {
+@@ -520,16 +524,31 @@ impl ApplicationHandler<Event> for Processor {
  #[derive(Debug, Clone)]
  pub struct Event {
      /// Limit event to a specific window.
@@ -1021,7 +986,7 @@ index 46ecdadd454f2dc577f07be71fa92c3bdd96035b..0dc941b99c4909aab242ebdfe1757bac
      pub fn new<I: Into<Option<WindowId>>>(payload: EventType, window_id: I) -> Self {
 -        Self { window_id: window_id.into(), payload }
 +        Self { window_id: window_id.into(), tab_id: None, payload }
-+    }
+     }
 +
 +    pub fn with_tab<I: Into<Option<WindowId>>>(
 +        payload: EventType,
@@ -1029,16 +994,14 @@ index 46ecdadd454f2dc577f07be71fa92c3bdd96035b..0dc941b99c4909aab242ebdfe1757bac
 +        tab_id: TabId,
 +    ) -> Self {
 +        Self { window_id: window_id.into(), tab_id: Some(tab_id), payload }
-     }
- }
- 
-+fn normalize_terminal_title(title: String) -> Option<String> {
-+    (!title.is_empty()).then_some(title)
++    }
 +}
 +
++fn normalize_terminal_title(title: String) -> Option<String> {
++    (!title.is_empty()).then_some(title)
+ }
+ 
  impl From<Event> for WinitEvent<Event> {
-     fn from(event: Event) -> Self {
-         WinitEvent::UserEvent(event)
 @@ -546,6 +565,7 @@ pub enum EventType {
      Message(Message),
      Scroll(Scroll),
@@ -1047,7 +1010,7 @@ index 46ecdadd454f2dc577f07be71fa92c3bdd96035b..0dc941b99c4909aab242ebdfe1757bac
      #[cfg(unix)]
      IpcConfig(IpcConfig),
      #[cfg(unix)]
-@@ -564,6 +584,28 @@ impl From<TerminalEvent> for EventType {
+@@ -564,6 +584,29 @@ impl From<TerminalEvent> for EventType {
      }
  }
  
@@ -1058,6 +1021,7 @@ index 46ecdadd454f2dc577f07be71fa92c3bdd96035b..0dc941b99c4909aab242ebdfe1757bac
 +pub enum TabAction {
 +    Create,
 +    Close,
++    RequestWindowClose,
 +    ConfirmWindowClose,
 +    CancelWindowClose,
 +    SelectNext,
@@ -1076,7 +1040,7 @@ index 46ecdadd454f2dc577f07be71fa92c3bdd96035b..0dc941b99c4909aab242ebdfe1757bac
  /// Regex search state.
  pub struct SearchState {
      /// Search direction.
-@@ -663,6 +705,11 @@ impl Default for InlineSearchState {
+@@ -663,6 +706,11 @@ impl Default for InlineSearchState {
  pub struct ActionContext<'a, N, T> {
      pub notifier: &'a mut N,
      pub terminal: &'a mut Term<T>,
@@ -1088,7 +1052,7 @@ index 46ecdadd454f2dc577f07be71fa92c3bdd96035b..0dc941b99c4909aab242ebdfe1757bac
      pub clipboard: &'a mut Clipboard,
      pub mouse: &'a mut Mouse,
      pub touch: &'a mut TouchPurpose,
-@@ -725,8 +772,7 @@ impl<'a, N: Notify + 'a, T: EventListener> input::ActionContext<T> for ActionCon
+@@ -725,8 +773,7 @@ impl<'a, N: Notify + 'a, T: EventListener> input::ActionContext<T> for ActionCon
          } else if self.mouse.left_button_state == ElementState::Pressed
              || self.mouse.right_button_state == ElementState::Pressed
          {
@@ -1098,7 +1062,7 @@ index 46ecdadd454f2dc577f07be71fa92c3bdd96035b..0dc941b99c4909aab242ebdfe1757bac
              self.update_selection(point, self.mouse.cell_side);
          }
  
-@@ -881,6 +927,124 @@ impl<'a, N: Notify + 'a, T: EventListener> input::ActionContext<T> for ActionCon
+@@ -881,6 +928,131 @@ impl<'a, N: Notify + 'a, T: EventListener> input::ActionContext<T> for ActionCon
          self.spawn_daemon(&alacritty, &args);
      }
  
@@ -1169,6 +1133,13 @@ index 46ecdadd454f2dc577f07be71fa92c3bdd96035b..0dc941b99c4909aab242ebdfe1757bac
 +            .is_some_and(|target| target == crate::window_context::WINDOW_CLOSE_CONFIRMATION_TARGET)
 +    }
 +
++    fn request_window_close(&mut self) {
++        let _ = self.event_proxy.send_event(Event::new(
++            EventType::Tab(TabAction::RequestWindowClose),
++            self.display.window.id(),
++        ));
++    }
++
 +    fn confirm_window_close(&mut self) {
 +        let _ = self.event_proxy.send_event(Event::new(
 +            EventType::Tab(TabAction::ConfirmWindowClose),
@@ -1223,7 +1194,7 @@ index 46ecdadd454f2dc577f07be71fa92c3bdd96035b..0dc941b99c4909aab242ebdfe1757bac
      #[cfg(not(windows))]
      fn create_new_window(&mut self, #[cfg(target_os = "macos")] tabbing_id: Option<String>) {
          let mut options = WindowOptions::default();
-@@ -936,7 +1100,14 @@ impl<'a, N: Notify + 'a, T: EventListener> input::ActionContext<T> for ActionCon
+@@ -936,7 +1108,14 @@ impl<'a, N: Notify + 'a, T: EventListener> input::ActionContext<T> for ActionCon
  
      #[inline]
      fn pop_message(&mut self) {
@@ -1239,7 +1210,7 @@ index 46ecdadd454f2dc577f07be71fa92c3bdd96035b..0dc941b99c4909aab242ebdfe1757bac
              self.display.pending_update.dirty = true;
              self.message_buffer.pop();
          }
-@@ -1287,8 +1458,7 @@ impl<'a, N: Notify + 'a, T: EventListener> input::ActionContext<T> for ActionCon
+@@ -1287,8 +1466,7 @@ impl<'a, N: Notify + 'a, T: EventListener> input::ActionContext<T> for ActionCon
          };
  
          // Load mouse point, treating message bar and padding as the closest cell.
@@ -1249,7 +1220,7 @@ index 46ecdadd454f2dc577f07be71fa92c3bdd96035b..0dc941b99c4909aab242ebdfe1757bac
  
          let cell_side = self.mouse().cell_side;
  
-@@ -1866,15 +2036,33 @@ impl input::Processor<EventProxy, ActionContext<'_, Notifier, EventProxy>> {
+@@ -1866,15 +2044,33 @@ impl input::Processor<EventProxy, ActionContext<'_, Notifier, EventProxy>> {
                  },
                  EventType::Terminal(event) => match event {
                      TerminalEvent::Title(title) => {
@@ -1286,7 +1257,18 @@ index 46ecdadd454f2dc577f07be71fa92c3bdd96035b..0dc941b99c4909aab242ebdfe1757bac
                      },
                      TerminalEvent::Bell => {
                          // Set window urgency hint when window is not focused.
-@@ -1930,6 +2118,7 @@ impl input::Processor<EventProxy, ActionContext<'_, Notifier, EventProxy>> {
+@@ -1925,11 +2121,17 @@ impl input::Processor<EventProxy, ActionContext<'_, Notifier, EventProxy>> {
+                     },
+                     TerminalEvent::PtyWrite(text) => self.ctx.write_to_pty(text.into_bytes()),
+                     TerminalEvent::MouseCursorDirty => self.reset_mouse_cursor(),
+-                    TerminalEvent::CursorBlinkingChange => self.ctx.update_cursor_blinking(),
++                    // The blinking timer is shared, so only the active tab can control it.
++                    TerminalEvent::CursorBlinkingChange => {
++                        if self.ctx.is_active_tab {
++                            self.ctx.update_cursor_blinking();
++                        }
++                    },
+                     TerminalEvent::Exit | TerminalEvent::ChildExit(_) | TerminalEvent::Wakeup => (),
                  },
                  #[cfg(unix)]
                  EventType::IpcConfig(_) | EventType::IpcGetConfig(..) | EventType::Shutdown => (),
@@ -1294,7 +1276,7 @@ index 46ecdadd454f2dc577f07be71fa92c3bdd96035b..0dc941b99c4909aab242ebdfe1757bac
                  EventType::Message(_)
                  | EventType::ConfigReload(_)
                  | EventType::CreateWindow(_)
-@@ -2073,21 +2262,22 @@ impl input::Processor<EventProxy, ActionContext<'_, Notifier, EventProxy>> {
+@@ -2073,21 +2275,22 @@ impl input::Processor<EventProxy, ActionContext<'_, Notifier, EventProxy>> {
  pub struct EventProxy {
      proxy: EventLoopProxy<Event>,
      window_id: WindowId,
@@ -1374,7 +1356,7 @@ index fa57b74438458e988a7da8554541e1debcd50964..a3a3693db3de0561315853c9d03fb2ec
          self.reset_search_delay();
  
 diff --git a/alacritty/src/input/mod.rs b/alacritty/src/input/mod.rs
-index 798735454409c2313a9c64d05ec032d2e562e3c4..93edea8489ed23791a11c74bc98e2d50d6cd4dff 100644
+index 798735454409c2313a9c64d05ec032d2e562e3c4..738a6dbab7accd81dca344967ae42726ddaf0a57 100644
 --- a/alacritty/src/input/mod.rs
 +++ b/alacritty/src/input/mod.rs
 @@ -91,6 +91,13 @@ pub trait ActionContext<T: EventListener> {
@@ -1391,7 +1373,7 @@ index 798735454409c2313a9c64d05ec032d2e562e3c4..93edea8489ed23791a11c74bc98e2d50
      fn touch_purpose(&mut self) -> &mut TouchPurpose;
      fn modifiers(&mut self) -> &mut Modifiers;
      fn scroll(&mut self, _scroll: Scroll) {}
-@@ -99,6 +106,30 @@ pub trait ActionContext<T: EventListener> {
+@@ -99,6 +106,31 @@ pub trait ActionContext<T: EventListener> {
      fn terminal(&self) -> &Term<T>;
      fn terminal_mut(&mut self) -> &mut Term<T>;
      fn spawn_new_instance(&mut self) {}
@@ -1407,6 +1389,7 @@ index 798735454409c2313a9c64d05ec032d2e562e3c4..93edea8489ed23791a11c74bc98e2d50
 +    fn window_close_confirmation_active(&self) -> bool {
 +        false
 +    }
++    fn request_window_close(&mut self) {}
 +    fn confirm_window_close(&mut self) {}
 +    fn cancel_window_close(&mut self) {}
 +    fn tab_at_mouse(&mut self) -> Option<usize> {
@@ -1422,6 +1405,16 @@ index 798735454409c2313a9c64d05ec032d2e562e3c4..93edea8489ed23791a11c74bc98e2d50
      #[cfg(target_os = "macos")]
      fn create_new_window(&mut self, _tabbing_id: Option<String>) {}
      #[cfg(not(target_os = "macos"))]
+@@ -344,8 +376,7 @@ impl<T: EventListener> Execute<T> for Action {
+             Action::Hide => ctx.window().set_visible(false),
+             Action::Minimize => ctx.window().set_minimized(true),
+             Action::Quit => {
+-                ctx.window().hold = false;
+-                ctx.terminal_mut().exit();
++                ctx.request_window_close();
+             },
+             Action::IncreaseFontSize => ctx.change_font_size(FONT_SIZE_STEP),
+             Action::DecreaseFontSize => ctx.change_font_size(-FONT_SIZE_STEP),
 @@ -405,6 +436,10 @@ impl<T: EventListener> Execute<T> for Action {
              Action::ClearLogNotice => ctx.pop_message(),
              #[cfg(not(target_os = "macos"))]
@@ -1598,6 +1591,44 @@ index 798735454409c2313a9c64d05ec032d2e562e3c4..93edea8489ed23791a11c74bc98e2d50
 +        assert_eq!(super::ActionContext::mouse_point(&context), Point::new(Line(1), Column(1)));
 +    }
  }
+diff --git a/alacritty/src/message_bar.rs b/alacritty/src/message_bar.rs
+index 267f83224efdea88ddbbbff9563c56907005c206..2cc61981d7004e6917a364f9ff56a6d16cead0e3 100644
+--- a/alacritty/src/message_bar.rs
++++ b/alacritty/src/message_bar.rs
+@@ -182,6 +182,12 @@ impl MessageBuffer {
+         self.messages.push_back(message);
+     }
+ 
++    /// Add a new message in front of all others, making it visible immediately.
++    #[inline]
++    pub fn push_front(&mut self, message: Message) {
++        self.messages.push_front(message);
++    }
++
+     /// Check whether the message is already queued in the message bar.
+     #[inline]
+     pub fn is_queued(&self, message: &Message) -> bool {
+@@ -193,6 +199,20 @@ impl MessageBuffer {
+ mod tests {
+     use super::*;
+ 
++    #[test]
++    fn push_front_is_visible_immediately() {
++        let mut message_buffer = MessageBuffer::default();
++        let error = Message::new("error".into(), MessageType::Error);
++        let confirmation = Message::new("confirmation".into(), MessageType::Warning);
++
++        message_buffer.push(error.clone());
++        message_buffer.push_front(confirmation.clone());
++        assert_eq!(message_buffer.message(), Some(&confirmation));
++
++        message_buffer.pop();
++        assert_eq!(message_buffer.message(), Some(&error));
++    }
++
+     use crate::display::SizeInfo;
+ 
+     #[test]
 diff --git a/alacritty/src/renderer/mod.rs b/alacritty/src/renderer/mod.rs
 index 162de9c703abefa8e7c625e7309f1f1174a1d1b2..46021dce693dd7aeabc8754f66e66f32bc0fb7b0 100644
 --- a/alacritty/src/renderer/mod.rs
@@ -1644,7 +1675,7 @@ index 50ef476ab2a502917d1eb2180026c1b6610d494e..5af6a644683bd3b6f57c689488ac7ad8
      let offset_y = 1.;
  
 diff --git a/alacritty/src/window_context.rs b/alacritty/src/window_context.rs
-index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576edd858debc 100644
+index 9de6679140d7539decbc828cb3282c246307e630..26407c8c456084ea309eaa9191f0bcffc82c1fff 100644
 --- a/alacritty/src/window_context.rs
 +++ b/alacritty/src/window_context.rs
 @@ -6,6 +6,8 @@ use std::io::Write;
@@ -1656,7 +1687,16 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
  use std::rc::Rc;
  use std::sync::Arc;
  use std::time::Instant;
-@@ -33,43 +35,585 @@ use alacritty_terminal::tty;
+@@ -21,7 +23,7 @@ use winit::event_loop::{ActiveEventLoop, EventLoopProxy};
+ use winit::raw_window_handle::HasDisplayHandle;
+ use winit::window::WindowId;
+ 
+-use alacritty_terminal::event::Event as TerminalEvent;
++use alacritty_terminal::event::{Event as TerminalEvent, Notify};
+ use alacritty_terminal::event_loop::{EventLoop as PtyEventLoop, Msg, Notifier};
+ use alacritty_terminal::grid::{Dimensions, Scroll};
+ use alacritty_terminal::index::Direction;
+@@ -33,43 +35,623 @@ use alacritty_terminal::tty;
  use crate::cli::{ParsedOptions, WindowOptions};
  use crate::clipboard::Clipboard;
  use crate::config::UiConfig;
@@ -1713,34 +1753,25 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
 +    matches!(process, "bash" | "dash" | "fish" | "nu" | "sh" | "zsh" | "tmux")
 +}
 +
- /// Event context for one individual Alacritty window.
--pub struct WindowContext {
--    pub message_buffer: MessageBuffer,
--    pub display: Display,
--    pub dirty: bool,
--    event_queue: Vec<WinitEvent<Event>>,
++/// Terminal and state of one individual tab.
 +struct TerminalTab {
 +    id: TabId,
-     terminal: Arc<FairMutex<Term<EventProxy>>>,
++    /// Tab was closed by the user, so it must not be held open.
++    closing: bool,
++    terminal: Arc<FairMutex<Term<EventProxy>>>,
 +    notifier: Notifier,
 +    terminal_title: Option<String>,
 +    detected_title: String,
 +    custom_title: Option<String>,
 +    message_buffer: MessageBuffer,
-     cursor_blink_timed_out: bool,
-     prev_bell_cmd: Option<Instant>,
--    modifiers: Modifiers,
-     inline_search_state: InlineSearchState,
-     search_state: SearchState,
--    notifier: Notifier,
--    mouse: Mouse,
--    touch: TouchPurpose,
--    occluded: bool,
--    preserve_title: bool,
-     #[cfg(not(windows))]
-     master_fd: RawFd,
-     #[cfg(not(windows))]
-     shell_pid: u32,
++    cursor_blink_timed_out: bool,
++    prev_bell_cmd: Option<Instant>,
++    inline_search_state: InlineSearchState,
++    search_state: SearchState,
++    #[cfg(not(windows))]
++    master_fd: RawFd,
++    #[cfg(not(windows))]
++    shell_pid: u32,
 +}
 +
 +impl TerminalTab {
@@ -1784,6 +1815,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
 +
 +        Ok(Self {
 +            id,
++            closing: false,
 +            terminal,
 +            #[cfg(not(windows))]
 +            master_fd,
@@ -1860,6 +1892,13 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
 +    }
 +}
 +
++impl Drop for TerminalTab {
++    fn drop(&mut self) {
++        // Shutdown the terminal's PTY.
++        let _ = self.notifier.0.send(Msg::Shutdown);
++    }
++}
++
 +fn displayed_title<'a>(
 +    custom_title: Option<&'a str>,
 +    terminal_title: Option<&'a str>,
@@ -1878,22 +1917,35 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
 +
 +pub(crate) const WINDOW_CLOSE_CONFIRMATION_TARGET: &str = "window_close_confirmation";
 +
-+pub struct WindowContext {
-+    pub display: Display,
-+    pub dirty: bool,
-+    event_queue: Vec<WinitEvent<Event>>,
+ /// Event context for one individual Alacritty window.
+ pub struct WindowContext {
+-    pub message_buffer: MessageBuffer,
+     pub display: Display,
+     pub dirty: bool,
+     event_queue: Vec<WinitEvent<Event>>,
+-    terminal: Arc<FairMutex<Term<EventProxy>>>,
+-    cursor_blink_timed_out: bool,
+-    prev_bell_cmd: Option<Instant>,
 +    tabs: Vec<TerminalTab>,
 +    active_tab: usize,
 +    next_tab_id: u64,
-+    last_active_tab_id: Option<TabId>,
++    /// Previously active tabs, most recent last.
++    tab_history: Vec<TabId>,
 +    tab_title_editor: Option<TabTitleEditor>,
 +    window_close_confirmation_pending: bool,
 +    focused: bool,
-+    modifiers: Modifiers,
-+    mouse: Mouse,
-+    touch: TouchPurpose,
-+    occluded: bool,
-+    preserve_title: bool,
+     modifiers: Modifiers,
+-    inline_search_state: InlineSearchState,
+-    search_state: SearchState,
+-    notifier: Notifier,
+     mouse: Mouse,
+     touch: TouchPurpose,
+     occluded: bool,
+     preserve_title: bool,
+-    #[cfg(not(windows))]
+-    master_fd: RawFd,
+-    #[cfg(not(windows))]
+-    shell_pid: u32,
      window_config: ParsedOptions,
      config: Rc<UiConfig>,
 +    event_proxy: EventLoopProxy<Event>,
@@ -1924,7 +1976,16 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
 +    }
 +
 +    fn refresh_window_title(&mut self) {
-+        let title = self.active_tab().display_title().to_owned();
++        if self.preserve_title {
++            return;
++        }
++
++        let tab = self.active_tab();
++        let title = if self.config.window.dynamic_title || tab.custom_title.is_some() {
++            tab.display_title().to_owned()
++        } else {
++            self.config.window.identity.title.clone()
++        };
 +        self.display.window.set_title(title);
 +    }
 +
@@ -1980,7 +2041,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
 +        let message = self.window_close_confirmation_message();
 +        for tab in &mut self.tabs {
 +            tab.message_buffer.remove_target(WINDOW_CLOSE_CONFIRMATION_TARGET);
-+            tab.message_buffer.push(message.clone());
++            tab.message_buffer.push_front(message.clone());
 +        }
 +
 +        self.window_close_confirmation_pending = true;
@@ -2010,6 +2071,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
 +
 +        self.display.window.hold = false;
 +        for tab in &mut self.tabs {
++            tab.closing = true;
 +            tab.terminal.lock().exit();
 +        }
 +    }
@@ -2059,36 +2121,49 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
 +        let title = tab.display_title();
 +        let rendered = template
 +            .replace("{title}", title)
-+            .replace("{index}", &(index + 1).to_string())
-+            .replace("{num_windows}", "1");
++            .replace("{index}", &(index + 1).to_string());
 +
 +        if rendered.is_empty() { title.to_owned() } else { rendered }
 +    }
 +
 +    fn sync_focus(&mut self) {
 +        for (index, tab) in self.tabs.iter_mut().enumerate() {
++            let is_focused = self.focused && index == self.active_tab;
 +            let mut terminal = tab.terminal.lock();
-+            terminal.is_focused = self.focused && index == self.active_tab;
++            if terminal.is_focused == is_focused {
++                continue;
++            }
++            terminal.is_focused = is_focused;
++
++            // Changes of the window focus are already reported by the input processor.
++            if terminal.mode().contains(TermMode::FOCUS_IN_OUT) {
++                tab.notifier.notify(if is_focused { &b"\x1b[I"[..] } else { &b"\x1b[O"[..] });
++            }
 +        }
 +    }
 +
++    /// Adapt the cursor blinking timer to the active tab.
++    fn update_cursor_blinking(&self) {
++        let event =
++            Event::new(TerminalEvent::CursorBlinkingChange.into(), self.display.window.id());
++        let _ = self.event_proxy.send_event(event);
++    }
++
 +    fn set_active_tab(&mut self, index: usize) {
-+        if self.tabs.is_empty() {
++        if index >= self.tabs.len() || self.active_tab == index {
 +            return;
 +        }
 +
-+        let index = index.min(self.tabs.len() - 1);
-+        if self.active_tab == index {
-+            return;
-+        }
-+
-+        self.last_active_tab_id = Some(self.tabs[self.active_tab].id);
++        let previous_id = self.active_tab().id;
++        self.tab_history.retain(|tab_id| *tab_id != previous_id);
++        self.tab_history.push(previous_id);
 +        self.active_tab = index;
 +        let config = self.config.clone();
 +        self.active_tab_mut().refresh_detected_title(&config);
 +        self.cancel_tab_title_editor();
 +        self.display.clear_hint_highlights();
 +        self.sync_focus();
++        self.update_cursor_blinking();
 +        self.refresh_window_title();
 +        self.display.damage_tracker.frame().mark_fully_damaged();
 +        self.display.damage_tracker.next_frame().mark_fully_damaged();
@@ -2152,6 +2227,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
 +    fn close_active_tab(&mut self) {
 +        self.cancel_window_close_confirmation();
 +        let tab = self.active_tab_mut();
++        tab.closing = true;
 +        tab.terminal.lock().exit();
 +    }
 +
@@ -2181,34 +2257,39 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
 +    pub fn handle_tab_wakeup(&mut self, tab_id: Option<TabId>) {
 +        if let Some(index) = self.tab_index(tab_id) {
 +            let title_changed = self.tabs[index].refresh_detected_title(&self.config);
-+            if index == self.active_tab && title_changed {
++            let is_active = index == self.active_tab;
++            if is_active && title_changed {
 +                self.refresh_window_title();
 +            }
++
++            // The tab bar also shows the titles of background tabs.
++            self.dirty |= is_active || title_changed;
 +        }
 +
-+        if self.tab_index(tab_id) == Some(self.active_tab) {
-+            self.dirty = true;
-+        }
 +    }
 +
 +    pub fn handle_tab_exit(&mut self, tab_id: Option<TabId>) -> bool {
-+        if self.display.window.hold {
++        let Some(index) = self.tab_index(tab_id) else {
++            return false;
++        };
++        if self.display.window.hold && !self.tabs[index].closing {
 +            return false;
 +        }
 +
 +        self.cancel_window_close_confirmation();
 +
-+        let Some(index) = self.tab_index(tab_id) else {
-+            return false;
-+        };
++        // The last tab is dropped together with the window.
++        if self.tabs.len() == 1 {
++            return true;
++        }
++
 +        let closing_tab_id = self.tabs[index].id;
 +        let active_tab_id = self.active_tab().id;
++        self.tab_history.retain(|tab_id| *tab_id != closing_tab_id);
 +        let next_active_id = match self.config.tabs.tab_switch_strategy {
 +            // Closing a background tab must not change the active one.
 +            _ if closing_tab_id != active_tab_id => Some(active_tab_id),
-+            TabSwitchStrategy::Previous => self.last_active_tab_id.filter(|tab_id| {
-+                self.tabs.iter().any(|tab| tab.id == *tab_id && tab.id != closing_tab_id)
-+            }),
++            TabSwitchStrategy::Previous => self.tab_history.last().copied(),
 +            TabSwitchStrategy::Left => {
 +                index.checked_sub(1).and_then(|index| self.tabs.get(index)).map(|tab| tab.id)
 +            },
@@ -2219,10 +2300,6 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
 +        self.tabs.remove(index);
 +        if self.tab_title_editor.as_ref().is_some_and(|editor| editor.tab_id == closing_tab_id) {
 +            self.tab_title_editor = None;
-+        }
-+
-+        if self.tabs.is_empty() {
-+            return true;
 +        }
 +
 +        self.active_tab = next_active_id
@@ -2237,6 +2314,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
 +        self.active_tab_mut().refresh_detected_title(&config);
 +
 +        self.sync_focus();
++        self.update_cursor_blinking();
 +        self.refresh_window_title();
 +        self.display.damage_tracker.frame().mark_fully_damaged();
 +        self.display.damage_tracker.next_frame().mark_fully_damaged();
@@ -2255,7 +2333,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
      /// Create initial window context that does bootstrapping the graphics API we're going to use.
      pub fn initial(
          event_loop: &ActiveEventLoop,
-@@ -172,9 +716,6 @@ impl WindowContext {
+@@ -172,9 +754,6 @@ impl WindowContext {
          options: WindowOptions,
          proxy: EventLoopProxy<Event>,
      ) -> Result<Self, Box<dyn Error>> {
@@ -2265,7 +2343,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
          let preserve_title = options.window_identity.title.is_some();
  
          info!(
-@@ -183,77 +724,35 @@ impl WindowContext {
+@@ -183,77 +762,35 @@ impl WindowContext {
              display.size_info.columns()
          );
  
@@ -2350,7 +2428,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
 +            tabs: vec![first_tab],
 +            active_tab: 0,
 +            next_tab_id: 1,
-+            last_active_tab_id: None,
++            tab_history: Vec::new(),
 +            tab_title_editor: None,
 +            window_close_confirmation_pending: false,
 +            focused: false,
@@ -2358,7 +2436,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
          })
      }
  
-@@ -265,7 +764,9 @@ impl WindowContext {
+@@ -265,7 +802,9 @@ impl WindowContext {
          self.config = self.window_config.override_config_rc(self.config.clone());
  
          self.display.update_config(&self.config);
@@ -2369,7 +2447,15 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
  
          // Reload cursor if its thickness has changed.
          if (old_config.cursor.thickness() - self.config.cursor.thickness()).abs() > f32::EPSILON {
-@@ -306,7 +807,7 @@ impl WindowContext {
+@@ -291,6 +830,7 @@ impl WindowContext {
+         if window_config.padding(1.) != self.config.window.padding(1.)
+             || window_config.dynamic_padding != self.config.window.dynamic_padding
+             || window_config.resize_increments != self.config.window.resize_increments
++            || old_config.tabs != self.config.tabs
+         {
+             self.display.pending_update.dirty = true;
+         }
+@@ -306,7 +846,7 @@ impl WindowContext {
              && (!self.config.window.dynamic_title
                  || self.display.window.title() == old_config.window.identity.title)
          {
@@ -2378,7 +2464,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
          }
  
          let opaque = self.config.window_opacity() >= 1.;
-@@ -326,7 +827,8 @@ impl WindowContext {
+@@ -326,7 +866,8 @@ impl WindowContext {
          self.display.hint_state.update_alphabet(self.config.hints.alphabet());
  
          // Update cursor blinking.
@@ -2388,7 +2474,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
          self.event_queue.push(event.into());
  
          self.dirty = true;
-@@ -342,7 +844,9 @@ impl WindowContext {
+@@ -342,7 +883,9 @@ impl WindowContext {
      #[cfg(unix)]
      pub fn reset_window_config(&mut self, config: Rc<UiConfig>) {
          // Clear previous window errors.
@@ -2399,7 +2485,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
  
          self.window_config.clear();
  
-@@ -354,7 +858,9 @@ impl WindowContext {
+@@ -354,7 +897,9 @@ impl WindowContext {
      #[cfg(unix)]
      pub fn add_window_config(&mut self, config: Rc<UiConfig>, options: &ParsedOptions) {
          // Clear previous window errors.
@@ -2410,7 +2496,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
  
          self.window_config.extend_from_slice(options);
  
-@@ -387,13 +893,27 @@ impl WindowContext {
+@@ -387,13 +932,27 @@ impl WindowContext {
          }
  
          // Redraw the window.
@@ -2443,7 +2529,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
          );
      }
  
-@@ -401,7 +921,7 @@ impl WindowContext {
+@@ -401,7 +960,7 @@ impl WindowContext {
      pub fn handle_event(
          &mut self,
          #[cfg(target_os = "macos")] event_loop: &ActiveEventLoop,
@@ -2452,7 +2538,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
          clipboard: &mut Clipboard,
          scheduler: &mut Scheduler,
          event: WinitEvent<Event>,
-@@ -410,7 +930,7 @@ impl WindowContext {
+@@ -410,7 +969,7 @@ impl WindowContext {
              WinitEvent::AboutToWait
              | WinitEvent::WindowEvent { event: WindowEvent::RedrawRequested, .. } => {
                  // Skip further event handling with no staged updates.
@@ -2461,7 +2547,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
                      return;
                  }
  
-@@ -422,60 +942,138 @@ impl WindowContext {
+@@ -422,60 +981,132 @@ impl WindowContext {
              },
          }
  
@@ -2516,26 +2602,18 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
 +                            }
 +                        },
 +                        TabAction::Close => self.close_active_tab(),
++                        TabAction::RequestWindowClose => self.request_window_close(),
 +                        TabAction::ConfirmWindowClose => self.confirm_window_close(),
 +                        TabAction::CancelWindowClose => self.cancel_window_close_confirmation(),
 +                        TabAction::SelectNext => {
-+                            if !self.tabs.is_empty() {
-+                                self.set_active_tab((self.active_tab + 1) % self.tabs.len());
-+                            }
++                            self.set_active_tab((self.active_tab + 1) % self.tabs.len());
 +                        },
 +                        TabAction::SelectPrevious => {
-+                            if !self.tabs.is_empty() {
-+                                let next =
-+                                    (self.active_tab + self.tabs.len() - 1) % self.tabs.len();
-+                                self.set_active_tab(next);
-+                            }
++                            let next = (self.active_tab + self.tabs.len() - 1) % self.tabs.len();
++                            self.set_active_tab(next);
 +                        },
 +                        TabAction::Select(index) => self.set_active_tab(*index),
-+                        TabAction::SelectLast => {
-+                            if !self.tabs.is_empty() {
-+                                self.set_active_tab(self.tabs.len() - 1);
-+                            }
-+                        },
++                        TabAction::SelectLast => self.set_active_tab(self.tabs.len() - 1),
 +                        TabAction::MoveForward => self.move_active_tab(1),
 +                        TabAction::MoveBackward => self.move_active_tab(-1),
 +                        TabAction::SetTitle => self.start_tab_title_editor(),
@@ -2551,8 +2629,10 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
  
 -        for event in self.event_queue.drain(..) {
 +            let tab_index = match &event {
-+                WinitEvent::UserEvent(Event { tab_id, .. }) => {
-+                    self.tab_index(*tab_id).unwrap_or(self.active_tab)
++                WinitEvent::UserEvent(Event { tab_id, .. }) => match self.tab_index(*tab_id) {
++                    Some(tab_index) => tab_index,
++                    // Ignore pending events of closed tabs.
++                    None => continue,
 +                },
 +                _ => self.active_tab,
 +            };
@@ -2639,7 +2719,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
                  &self.mouse,
                  self.modifiers.state(),
              );
-@@ -501,7 +1099,7 @@ impl WindowContext {
+@@ -501,7 +1132,7 @@ impl WindowContext {
      /// Write the ref test results to the disk.
      pub fn write_ref_test_results(&self) {
          // Dump grid state.
@@ -2648,7 +2728,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
          grid.initialize_all();
          grid.truncate();
  
-@@ -535,6 +1133,9 @@ impl WindowContext {
+@@ -535,6 +1166,9 @@ impl WindowContext {
          search_state: &mut SearchState,
          old_is_searching: bool,
          config: &UiConfig,
@@ -2658,7 +2738,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
      ) {
          // Compute cursor positions before resize.
          let num_lines = terminal.screen_lines();
-@@ -545,7 +1146,16 @@ impl WindowContext {
+@@ -545,7 +1179,16 @@ impl WindowContext {
              search_state.direction == Direction::Left
          };
  
@@ -2676,18 +2756,14 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
  
          let new_is_searching = search_state.history_index.is_some();
          if !old_is_searching && new_is_searching {
-@@ -562,7 +1172,23 @@ impl WindowContext {
+@@ -560,9 +1203,17 @@ impl WindowContext {
+     }
+ }
  
- impl Drop for WindowContext {
-     fn drop(&mut self) {
+-impl Drop for WindowContext {
+-    fn drop(&mut self) {
 -        // Shutdown the terminal's PTY.
 -        let _ = self.notifier.0.send(Msg::Shutdown);
-+        for tab in &mut self.tabs {
-+            let _ = tab.notifier.0.send(Msg::Shutdown);
-+        }
-+    }
-+}
-+
 +#[cfg(test)]
 +mod tests {
 +    use super::displayed_title;
@@ -2703,14 +2779,14 @@ index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576ed
      }
  }
 diff --git a/extra/man/alacritty-bindings.5.scd b/extra/man/alacritty-bindings.5.scd
-index ff41018efcee87f6f6dd70b0f38438d287072534..8afdacbc1fc1da995e63b3f32f895589afa626f6 100644
+index ff41018efcee87f6f6dd70b0f38438d287072534..786012fc9978efa6c80a122eeceffe3f3c93cc1b 100644
 --- a/extra/man/alacritty-bindings.5.scd
 +++ b/extra/man/alacritty-bindings.5.scd
 @@ -436,6 +436,78 @@ configuration. See *alacritty*(5) for full configuration format documentation.
  :  _"Control"_
  :[
  :  _"DecreaseFontSize"_
-+|  _"Right"_
++|  _"ArrowRight"_
 +:  _"Control|Shift"_
 +:[
 +:  _"SelectNextTab"_
@@ -2718,7 +2794,7 @@ index ff41018efcee87f6f6dd70b0f38438d287072534..8afdacbc1fc1da995e63b3f32f895589
 +:  _"Control"_
 +:[
 +:  _"SelectNextTab"_
-+|  _"Left"_
++|  _"ArrowLeft"_
 +:  _"Control|Shift"_
 +:[
 +:  _"SelectPreviousTab"_
@@ -2734,11 +2810,11 @@ index ff41018efcee87f6f6dd70b0f38438d287072534..8afdacbc1fc1da995e63b3f32f895589
 +:  _"Control|Shift"_
 +:[
 +:  _"CloseTab"_
-+|  _"."_
++|  _"PageDown"_
 +:  _"Control|Shift"_
 +:[
 +:  _"MoveTabForward"_
-+|  _","_
++|  _"PageUp"_
 +:  _"Control|Shift"_
 +:[
 +:  _"MoveTabBackward"_
@@ -2786,10 +2862,10 @@ index ff41018efcee87f6f6dd70b0f38438d287072534..8afdacbc1fc1da995e63b3f32f895589
  ## Windows only
  
 diff --git a/extra/man/alacritty.5.scd b/extra/man/alacritty.5.scd
-index 06b43d0824910ee9d48806fd5a927fda797dd297..81f3c5700708bff55ef754850df7c4cfa1516e6f 100644
+index 06b43d0824910ee9d48806fd5a927fda797dd297..ec431bc569b4a13b961abcb97cae14853af997a6 100644
 --- a/extra/man/alacritty.5.scd
 +++ b/extra/man/alacritty.5.scd
-@@ -625,6 +625,174 @@ Windows: _"powershell"_
+@@ -625,6 +625,173 @@ Windows: _"powershell"_
  
  	Default: _"OnlyCopy"_
  
@@ -2853,7 +2929,6 @@ index 06b43d0824910ee9d48806fd5a927fda797dd297..81f3c5700708bff55ef754850df7c4cf
 +
 +	. _{title}_: resolved tab title
 +	. _{index}_: 1-based tab index
-+	. _{num_windows}_: number of terminal windows in the tab
 +
 +	Default: _"{title}"_
 +
@@ -2964,7 +3039,7 @@ index 06b43d0824910ee9d48806fd5a927fda797dd297..81f3c5700708bff55ef754850df7c4cf
  # MOUSE
  
  This section documents the *[mouse]* table of the configuration file.
-@@ -841,6 +1009,40 @@ _https://docs.rs/winit/latest/winit/keyboard/enum.Key.html#variant.Dead_
+@@ -841,6 +1008,40 @@ _https://docs.rs/winit/latest/winit/keyboard/enum.Key.html#variant.Dead_
  			Spawn a new instance of Alacritty.
  		*CreateNewWindow*
  			Create a new Alacritty window.
@@ -3005,7 +3080,7 @@ index 06b43d0824910ee9d48806fd5a927fda797dd297..81f3c5700708bff55ef754850df7c4cf
  		*ToggleFullscreen*
  			Toggle fullscreen.
  		*ToggleMaximized*
-@@ -961,32 +1163,6 @@ _https://docs.rs/winit/latest/winit/keyboard/enum.Key.html#variant.Dead_
+@@ -961,32 +1162,6 @@ _https://docs.rs/winit/latest/winit/keyboard/enum.Key.html#variant.Dead_
  			Enter fullscreen without occupying another space.
  		*HideOtherApplications*
  			Hide all windows other than Alacritty.

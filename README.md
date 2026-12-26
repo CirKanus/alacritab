@@ -57,7 +57,7 @@ la ventana. Si lo mueves, se corrigen al volver a abrirlo.
 - `~/.local/share/icons/hicolor/scalable/apps/Alacritab.svg`
 
 Para que no los cree, ábrelo con `ALACRITAB_NO_DESKTOP=1`. Si dejas de usar el
-AppImage o pasas al paquete de OBS, borra el AppImage y esos dos archivos.
+AppImage o pasas al RPM, borra el AppImage y esos dos archivos.
 
 ## Configurar
 
@@ -75,7 +75,7 @@ el texto.
 | Ir a la 1, 2… 9 | `Alt+1`, `Alt+2`… `Alt+9` |
 | Siguiente | `Ctrl+Tab` o `Ctrl+Shift+→` |
 | Anterior | `Ctrl+Shift+Tab` o `Ctrl+Shift+←` |
-| Mover adelante / atrás | `Ctrl+Shift+.` / `Ctrl+Shift+,` |
+| Mover adelante / atrás | `Ctrl+Shift+AvPág` / `Ctrl+Shift+RePág` |
 | Cambiar el nombre | `Ctrl+Shift+Alt+T` |
 
 | Terminal | Atajo |
@@ -100,7 +100,7 @@ bindings = [
 En openSUSE Tumbleweed:
 
 ```sh
-sudo zypper install git cargo rust cmake gcc-c++ freetype-devel \
+sudo zypper install git curl python3 cargo rust cmake gcc-c++ freetype-devel \
     fontconfig-devel libxcb-devel libxkbcommon-devel
 ./alacritab.sh appimage
 ```
@@ -134,9 +134,9 @@ La etiqueta debe coincidir con `VERSION`. GitHub crea la versión con el
 AppImage y el RPM.
 
 ```sh
-git commit -am "Alacritab 0.17.0.1"
-git tag v0.17.0.1
-git push origin main v0.17.0.1
+git commit -am "Alacritab 0.17.0.8"
+git tag v0.17.0.8
+git push origin main v0.17.0.8
 ```
 
 ## Créditos y licencia

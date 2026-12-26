@@ -1,7 +1,7 @@
 #!/bin/bash
 # Convierte el codigo de Alacritty (con las pestanas) en "alacritab" para que pueda
 # convivir con el Alacritty original. Ejecutar en la raiz del codigo, indicando
-# la version de Alacritab: rebrand.sh 0.17.0.6
+# la version de Alacritab y su icono: rebrand.sh VERSION ICONO.png
 #
 # Se mantienen a proposito:
 #  - los nombres de los crates internos (Cargo.lock no cambia)
@@ -9,7 +9,9 @@
 set -euo pipefail
 
 version=${1:-}
-[[ $version =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "Uso: rebrand.sh VERSION" >&2; exit 1; }
+icon=${2:-}
+[[ $version =~ ^[0-9]+(\.[0-9]+)+$ ]] || { echo "Uso: rebrand.sh VERSION ICONO.png" >&2; exit 1; }
+[ -f "$icon" ] || { echo "No existe el icono: $icon" >&2; exit 1; }
 [ -f alacritty/Cargo.toml ] || { echo "Ejecutalo en la raiz del codigo" >&2; exit 1; }
 if grep -q '^name = "alacritab"' alacritty/Cargo.toml; then
     echo "Ya estaba renombrado"; exit 0
@@ -37,6 +39,9 @@ perl -pi -e 's/#\[clap\(author, about,/#[clap(name = "alacritab", author, about,
 # Version propia en "alacritab --version"
 perl -pi -e "s/env!\(\"CARGO_PKG_VERSION\"\)/\"$version\"/" alacritty/build.rs
 
+# Icono de la ventana en X11
+cp "$icon" extra/logo/compat/alacritty-term.png
+
 # 3. Autocompletado y entrada de menu
 mv extra/completions/alacritty.bash extra/completions/alacritab.bash
 mv extra/completions/alacritty.fish extra/completions/alacritab.fish
@@ -63,6 +68,7 @@ check "String::from(\"$version\")"  alacritty/build.rs
 check 'name = "alacritab"'         $src/cli.rs
 check 'with_prefix("alacritab")'   $src/config/mod.rs
 check 'with_prefix("alacritab")'   $src/polling/ipc.rs
+check 'compat/alacritty-term.png' $src/display/window.rs
 check '"ALACRITAB_SOCKET"'         $src/polling/ipc.rs
 check 'DEFAULT_NAME: &str = "Alacritab"' $src/config/window.rs
 check '^    "alacritab",'          $src/logging.rs

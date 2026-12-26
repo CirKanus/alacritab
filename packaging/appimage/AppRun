@@ -11,7 +11,7 @@ integrate() {
     desktop="$data/applications/Alacritab.desktop"
     icon="$data/icons/hicolor/scalable/apps/Alacritab.svg"
 
-    # Si esta instalado como paquete (OBS), ya trae los suyos
+    # Si esta instalado como paquete (RPM), ya trae los suyos
     for dir in /usr/share /usr/local/share; do
         [ ! -e "$dir/applications/Alacritab.desktop" ] || return 0
     done
@@ -21,9 +21,11 @@ integrate() {
     fi
 
     mkdir -p "${desktop%/*}" "${icon%/*}" || return 0
-    # Escapa la ruta para sed y para el formato .desktop
-    path=$(printf '%s' "$APPIMAGE" | sed 's/[\\&|]/\\&/g')
-    new=$(sed -e "s|^Exec=.*|Exec=\"$path\"|" -e "s|^TryExec=.*|TryExec=$path|" \
+    # Escapa la ruta para el formato .desktop (Exec tiene sus propias reglas) y para sed
+    try=$(printf '%s' "$APPIMAGE" | sed -e 's/\\/\\\\/g' -e 's/[\\&|]/\\&/g')
+    run=$(printf '%s' "$APPIMAGE" | sed -e 's/["`$\\]/\\&/g' -e 's/\\/\\\\/g' -e 's/%/%%/g' \
+        -e 's/[\\&|]/\\&/g')
+    new=$(sed -e "s|^Exec=.*|Exec=\"$run\"|" -e "s|^TryExec=.*|TryExec=$try|" \
         -e '/^\[Desktop Entry\]/a X-Alacritab-AppImage=true' "$here/Alacritab.desktop")
     cmp -s "$here/Alacritab.svg" "$icon" || cp "$here/Alacritab.svg" "$icon"
     if [ "$new" != "$(cat "$desktop" 2>/dev/null)" ]; then
