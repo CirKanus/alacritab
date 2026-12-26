@@ -185,10 +185,24 @@ index a884da2fcd83b3f66554dcaf746be86623663f0b..2d58b3810940ccfe10f6beb8dfb41029
      pub mouse: Mouse,
  
 diff --git a/alacritty/src/display/damage.rs b/alacritty/src/display/damage.rs
-index 303eef9cf10c566bdf159bdae2ae31f81e4e63a8..48eb6f6ac8aff6c3190f6602f6b4c5561e7a71b1 100644
+index 303eef9cf10c566bdf159bdae2ae31f81e4e63a8..346d03c20c8be76be03b1bf674c5b779e76e54b7 100644
 --- a/alacritty/src/display/damage.rs
 +++ b/alacritty/src/display/damage.rs
-@@ -226,7 +226,7 @@ impl<'a> RenderDamageIterator<'a> {
+@@ -72,6 +72,13 @@ impl DamageTracker {
+         self.frame().full = true;
+     }
+ 
++    /// Resize the damage information if it doesn't match the terminal about to be drawn.
++    pub fn ensure_size(&mut self, screen_lines: usize, columns: usize) {
++        if self.screen_lines != screen_lines || self.columns != columns {
++            self.resize(screen_lines, columns);
++        }
++    }
++
+     /// Damage vi cursor inside the viewport.
+     pub fn damage_vi_cursor(&mut self, mut vi_cursor: Option<Point<usize>>) {
+         mem::swap(&mut self.old_vi_cursor, &mut vi_cursor);
+@@ -226,7 +233,7 @@ impl<'a> RenderDamageIterator<'a> {
      #[inline]
      fn rect_for_line(&self, line_damage: LineDamageBounds) -> Rect {
          let size_info = &self.size_info;
@@ -197,6 +211,31 @@ index 303eef9cf10c566bdf159bdae2ae31f81e4e63a8..48eb6f6ac8aff6c3190f6602f6b4c556
          let x = size_info.padding_x() + line_damage.left as u32 * size_info.cell_width();
          let y = y_top - (line_damage.line + 1) as u32 * size_info.cell_height();
          let width = (line_damage.right - line_damage.left + 1) as u32 * size_info.cell_width();
+@@ -302,6 +309,24 @@ fn merge_rects(lhs: Rect, rhs: Rect) -> Rect {
+ mod tests {
+     use super::*;
+ 
++    #[test]
++    fn ensure_size_follows_terminal() {
++        let mut tracker = DamageTracker::new(39, 80);
++        tracker.swap_damage();
++        tracker.swap_damage();
++        assert!(!tracker.frame().full);
++
++        // Matching dimensions keep the existing damage.
++        tracker.ensure_size(39, 80);
++        assert!(!tracker.frame().full);
++
++        // Hiding the tab bar gives the terminal one more line.
++        tracker.ensure_size(40, 80);
++        assert!(tracker.frame().full);
++        tracker.frame().damage_line(LineDamageBounds::new(39, 0, 79));
++        tracker.next_frame().damage_line(LineDamageBounds::new(39, 0, 79));
++    }
++
+     #[test]
+     fn damage_rect_math() {
+         let rect_side = 10;
 diff --git a/alacritty/src/display/hint.rs b/alacritty/src/display/hint.rs
 index 7083dce37618d752bf0d6903e6a6da975e103618..cad83ff4ca9a93ddb7b1539fa09e305e4a840d32 100644
 --- a/alacritty/src/display/hint.rs
@@ -239,7 +278,7 @@ index 7083dce37618d752bf0d6903e6a6da975e103618..cad83ff4ca9a93ddb7b1539fa09e305e
 +    }
  }
 diff --git a/alacritty/src/display/mod.rs b/alacritty/src/display/mod.rs
-index a651d4e0b9196350d6a40818ec785f68d779d858..955bfa9d1138a9b789105aef2959f3a8a1582ac0 100644
+index a651d4e0b9196350d6a40818ec785f68d779d858..f3a346904b6ff96338591c33dda1df594b90363f 100644
 --- a/alacritty/src/display/mod.rs
 +++ b/alacritty/src/display/mod.rs
 @@ -32,28 +32,29 @@ use alacritty_terminal::index::{Column, Direction, Line, Point};
@@ -423,7 +462,17 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..955bfa9d1138a9b789105aef2959f3a8
      ) {
          // Collect renderable content before the terminal is dropped.
          let mut content = RenderableContent::new(config, self, &terminal, search_state);
-@@ -961,8 +1007,11 @@ impl Display {
+@@ -800,6 +846,9 @@ impl Display {
+         let vi_mode = terminal.mode().contains(TermMode::VI);
+         let vi_cursor_point = if vi_mode { Some(terminal.vi_mode_cursor.point) } else { None };
+ 
++        // Tabs are resized lazily, so the active terminal can differ from the last one drawn.
++        self.damage_tracker.ensure_size(terminal.screen_lines(), terminal.columns());
++
+         // Add damage from the terminal.
+         match terminal.damage() {
+             TermDamage::Full => self.damage_tracker.frame().mark_fully_damaged(),
+@@ -961,8 +1010,11 @@ impl Display {
              }
          }
  
@@ -436,7 +485,7 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..955bfa9d1138a9b789105aef2959f3a8
              let text = message.text(&size_info);
  
              // Create a new rectangle for the background.
-@@ -1008,6 +1057,35 @@ impl Display {
+@@ -1008,6 +1060,35 @@ impl Display {
              self.renderer.draw_rects(&size_info, &metrics, rects);
          }
  
@@ -472,7 +521,7 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..955bfa9d1138a9b789105aef2959f3a8
          self.draw_render_timer(config);
  
          // Draw hyperlink uri preview.
-@@ -1053,6 +1131,14 @@ impl Display {
+@@ -1053,6 +1134,14 @@ impl Display {
          self.colors = List::from(&config.colors);
      }
  
@@ -487,7 +536,7 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..955bfa9d1138a9b789105aef2959f3a8
      /// Update the mouse/vi mode cursor hint highlighting.
      ///
      /// This will return whether the highlighted hints changed.
-@@ -1093,7 +1179,9 @@ impl Display {
+@@ -1093,7 +1182,9 @@ impl Display {
          }
  
          // Find highlighted hint at mouse position.
@@ -498,7 +547,7 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..955bfa9d1138a9b789105aef2959f3a8
          let highlighted_hint = hint::highlighted_at(term, config, point, modifiers);
  
          // Update cursor shape.
-@@ -1306,11 +1394,16 @@ impl Display {
+@@ -1306,11 +1397,16 @@ impl Display {
      /// Draw current search regex.
      #[inline(never)]
      fn draw_search(&mut self, config: &UiConfig, text: &str) {
@@ -516,7 +565,7 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..955bfa9d1138a9b789105aef2959f3a8
  
          let fg = config.colors.footer_bar_foreground();
          let bg = config.colors.footer_bar_background();
-@@ -1325,6 +1418,196 @@ impl Display {
+@@ -1325,6 +1421,196 @@ impl Display {
          );
      }
  
@@ -713,7 +762,7 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..955bfa9d1138a9b789105aef2959f3a8
      /// Draw render timer.
      #[inline(never)]
      fn draw_render_timer(&mut self, config: &UiConfig) {
-@@ -1458,6 +1741,51 @@ impl Display {
+@@ -1458,6 +1744,51 @@ impl Display {
      }
  }
  
@@ -765,7 +814,7 @@ index a651d4e0b9196350d6a40818ec785f68d779d858..955bfa9d1138a9b789105aef2959f3a8
  impl Drop for Display {
      fn drop(&mut self) {
          // Switch OpenGL context before dropping, otherwise objects (like programs) from other
-@@ -1632,3 +1960,46 @@ fn window_size(
+@@ -1632,3 +1963,46 @@ fn window_size(
  
      PhysicalSize::new(width as u32, height as u32)
  }
@@ -1595,7 +1644,7 @@ index 50ef476ab2a502917d1eb2180026c1b6610d494e..5af6a644683bd3b6f57c689488ac7ad8
      let offset_y = 1.;
  
 diff --git a/alacritty/src/window_context.rs b/alacritty/src/window_context.rs
-index 9de6679140d7539decbc828cb3282c246307e630..fb49b498ca3d1f84950f9a181d61fb6ac51e38af 100644
+index 9de6679140d7539decbc828cb3282c246307e630..ec29ff7b290151d4357ed9f2c88576edd858debc 100644
 --- a/alacritty/src/window_context.rs
 +++ b/alacritty/src/window_context.rs
 @@ -6,6 +6,8 @@ use std::io::Write;
@@ -1607,7 +1656,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..fb49b498ca3d1f84950f9a181d61fb6a
  use std::rc::Rc;
  use std::sync::Arc;
  use std::time::Instant;
-@@ -33,43 +35,582 @@ use alacritty_terminal::tty;
+@@ -33,43 +35,585 @@ use alacritty_terminal::tty;
  use crate::cli::{ParsedOptions, WindowOptions};
  use crate::clipboard::Clipboard;
  use crate::config::UiConfig;
@@ -2153,7 +2202,10 @@ index 9de6679140d7539decbc828cb3282c246307e630..fb49b498ca3d1f84950f9a181d61fb6a
 +            return false;
 +        };
 +        let closing_tab_id = self.tabs[index].id;
++        let active_tab_id = self.active_tab().id;
 +        let next_active_id = match self.config.tabs.tab_switch_strategy {
++            // Closing a background tab must not change the active one.
++            _ if closing_tab_id != active_tab_id => Some(active_tab_id),
 +            TabSwitchStrategy::Previous => self.last_active_tab_id.filter(|tab_id| {
 +                self.tabs.iter().any(|tab| tab.id == *tab_id && tab.id != closing_tab_id)
 +            }),
@@ -2203,7 +2255,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..fb49b498ca3d1f84950f9a181d61fb6a
      /// Create initial window context that does bootstrapping the graphics API we're going to use.
      pub fn initial(
          event_loop: &ActiveEventLoop,
-@@ -172,9 +713,6 @@ impl WindowContext {
+@@ -172,9 +716,6 @@ impl WindowContext {
          options: WindowOptions,
          proxy: EventLoopProxy<Event>,
      ) -> Result<Self, Box<dyn Error>> {
@@ -2213,7 +2265,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..fb49b498ca3d1f84950f9a181d61fb6a
          let preserve_title = options.window_identity.title.is_some();
  
          info!(
-@@ -183,77 +721,35 @@ impl WindowContext {
+@@ -183,77 +724,35 @@ impl WindowContext {
              display.size_info.columns()
          );
  
@@ -2306,7 +2358,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..fb49b498ca3d1f84950f9a181d61fb6a
          })
      }
  
-@@ -265,7 +761,9 @@ impl WindowContext {
+@@ -265,7 +764,9 @@ impl WindowContext {
          self.config = self.window_config.override_config_rc(self.config.clone());
  
          self.display.update_config(&self.config);
@@ -2317,7 +2369,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..fb49b498ca3d1f84950f9a181d61fb6a
  
          // Reload cursor if its thickness has changed.
          if (old_config.cursor.thickness() - self.config.cursor.thickness()).abs() > f32::EPSILON {
-@@ -306,7 +804,7 @@ impl WindowContext {
+@@ -306,7 +807,7 @@ impl WindowContext {
              && (!self.config.window.dynamic_title
                  || self.display.window.title() == old_config.window.identity.title)
          {
@@ -2326,7 +2378,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..fb49b498ca3d1f84950f9a181d61fb6a
          }
  
          let opaque = self.config.window_opacity() >= 1.;
-@@ -326,7 +824,8 @@ impl WindowContext {
+@@ -326,7 +827,8 @@ impl WindowContext {
          self.display.hint_state.update_alphabet(self.config.hints.alphabet());
  
          // Update cursor blinking.
@@ -2336,7 +2388,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..fb49b498ca3d1f84950f9a181d61fb6a
          self.event_queue.push(event.into());
  
          self.dirty = true;
-@@ -342,7 +841,9 @@ impl WindowContext {
+@@ -342,7 +844,9 @@ impl WindowContext {
      #[cfg(unix)]
      pub fn reset_window_config(&mut self, config: Rc<UiConfig>) {
          // Clear previous window errors.
@@ -2347,7 +2399,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..fb49b498ca3d1f84950f9a181d61fb6a
  
          self.window_config.clear();
  
-@@ -354,7 +855,9 @@ impl WindowContext {
+@@ -354,7 +858,9 @@ impl WindowContext {
      #[cfg(unix)]
      pub fn add_window_config(&mut self, config: Rc<UiConfig>, options: &ParsedOptions) {
          // Clear previous window errors.
@@ -2358,7 +2410,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..fb49b498ca3d1f84950f9a181d61fb6a
  
          self.window_config.extend_from_slice(options);
  
-@@ -387,13 +890,27 @@ impl WindowContext {
+@@ -387,13 +893,27 @@ impl WindowContext {
          }
  
          // Redraw the window.
@@ -2391,7 +2443,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..fb49b498ca3d1f84950f9a181d61fb6a
          );
      }
  
-@@ -401,7 +918,7 @@ impl WindowContext {
+@@ -401,7 +921,7 @@ impl WindowContext {
      pub fn handle_event(
          &mut self,
          #[cfg(target_os = "macos")] event_loop: &ActiveEventLoop,
@@ -2400,7 +2452,16 @@ index 9de6679140d7539decbc828cb3282c246307e630..fb49b498ca3d1f84950f9a181d61fb6a
          clipboard: &mut Clipboard,
          scheduler: &mut Scheduler,
          event: WinitEvent<Event>,
-@@ -422,60 +939,138 @@ impl WindowContext {
+@@ -410,7 +930,7 @@ impl WindowContext {
+             WinitEvent::AboutToWait
+             | WinitEvent::WindowEvent { event: WindowEvent::RedrawRequested, .. } => {
+                 // Skip further event handling with no staged updates.
+-                if self.event_queue.is_empty() {
++                if self.event_queue.is_empty() && !self.display.pending_update.dirty {
+                     return;
+                 }
+ 
+@@ -422,60 +942,138 @@ impl WindowContext {
              },
          }
  
@@ -2578,7 +2639,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..fb49b498ca3d1f84950f9a181d61fb6a
                  &self.mouse,
                  self.modifiers.state(),
              );
-@@ -501,7 +1096,7 @@ impl WindowContext {
+@@ -501,7 +1099,7 @@ impl WindowContext {
      /// Write the ref test results to the disk.
      pub fn write_ref_test_results(&self) {
          // Dump grid state.
@@ -2587,7 +2648,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..fb49b498ca3d1f84950f9a181d61fb6a
          grid.initialize_all();
          grid.truncate();
  
-@@ -535,6 +1130,9 @@ impl WindowContext {
+@@ -535,6 +1133,9 @@ impl WindowContext {
          search_state: &mut SearchState,
          old_is_searching: bool,
          config: &UiConfig,
@@ -2597,7 +2658,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..fb49b498ca3d1f84950f9a181d61fb6a
      ) {
          // Compute cursor positions before resize.
          let num_lines = terminal.screen_lines();
-@@ -545,7 +1143,16 @@ impl WindowContext {
+@@ -545,7 +1146,16 @@ impl WindowContext {
              search_state.direction == Direction::Left
          };
  
@@ -2615,7 +2676,7 @@ index 9de6679140d7539decbc828cb3282c246307e630..fb49b498ca3d1f84950f9a181d61fb6a
  
          let new_is_searching = search_state.history_index.is_some();
          if !old_is_searching && new_is_searching {
-@@ -562,7 +1169,23 @@ impl WindowContext {
+@@ -562,7 +1172,23 @@ impl WindowContext {
  
  impl Drop for WindowContext {
      fn drop(&mut self) {
