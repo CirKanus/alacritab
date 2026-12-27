@@ -73,16 +73,18 @@ src_saved() {
 check_src() {
     [ -d src ] || prepare "$ALACRITTY"
     [ "$(git -C src rev-parse HEAD)" = "$(git -C src rev-parse -q --verify "refs/tags/$ALACRITTY^{commit}")" ] \
-        || die "src/ no es de Alacritty $ALACRITTY. Ejecuta 'preparar'."
+        || die "src/ no es de Alacritty $ALACRITTY. Copia tus cambios de src/ si los hay, borra src/ y ejecuta 'preparar'."
     [ ! -e src/.git/alacritab-patch ] \
         || [ "$(cat src/.git/alacritab-patch)" = "$(sha256sum < "$PATCH")" ] \
-        || die "El parche ha cambiado desde que se creo src/. Ejecuta 'preparar'."
+        || die "El parche ha cambiado desde que se creo src/. Copia tus cambios de src/ si los hay, borra src/ y ejecuta 'preparar'."
 }
 
 src_diff() { git -C src diff --cached --full-index --binary HEAD; }
 
 save() {
     [ -d src ] || die "No existe src/. Ejecuta antes 'preparar'."
+    # Un src/ antiguo sobrescribiria un parche mas nuevo
+    check_src
     if git -C src grep -nE '^(<<<<<<<|>>>>>>>) ' -- '*.rs' '*.toml' '*.scd'; then
         die "Quedan conflictos sin resolver en esos archivos."
     fi
@@ -168,6 +170,7 @@ update() {
     [ $ok = 1 ] || [ -n "$(git -C src diff --name-only --diff-filter=U)" ] \
         || die "El parche no se puede aplicar a $new."
     sed -i "s/^ALACRITTY=.*/ALACRITTY=$new/; s/^REVISION=.*/REVISION=1/" VERSION
+    ALACRITTY=$new
     if [ $ok = 0 ]; then
         echo
         echo "Hay conflictos. Archivos afectados:"

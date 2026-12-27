@@ -134,9 +134,9 @@ La etiqueta debe coincidir con `VERSION`. GitHub crea la versión con el
 AppImage y el RPM.
 
 ```sh
-git commit -am "Alacritab 0.17.0.8"
-git tag v0.17.0.8
-git push origin main v0.17.0.8
+git commit -am "Alacritab 0.17.0.9"
+git tag v0.17.0.9
+git push origin main v0.17.0.9
 ```
 
 ## Créditos y licencia

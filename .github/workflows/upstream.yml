@@ -40,7 +40,13 @@ jobs:
             libfreetype-dev libxcb-xfixes0-dev libxkbcommon-dev
           rustup update stable && rustup default stable
           if ! ./alacritab.sh actualizar "$NEW" > update.log 2>&1; then
-            result="El parche tiene **conflictos** que hay que resolver a mano."
+            # Sin incidencia, para que se vuelva a intentar la semana siguiente
+            if grep -q 'No se pudo descargar' update.log; then cat update.log; exit 1; fi
+            if grep -q '^Hay conflictos' update.log; then
+              result="El parche tiene **conflictos** que hay que resolver a mano."
+            else
+              result="**No se pudo aplicar** el parche; mira el registro."
+            fi
           elif ! ./alacritab.sh probar > update.log 2>&1; then
             result="El parche encaja, pero **no compila o falla algun test**."
           else
