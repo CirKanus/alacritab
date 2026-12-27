@@ -56,10 +56,13 @@ prepare() {
     [ "$target" != "$ALACRITTY" ] || mark_saved
 }
 
+# Sin la cabecera, que se puede editar a mano
+patch_sum() { sed -n '/^diff --git /,$p' "$PATCH" | sha256sum; }
+
 # Anota en src/.git que src/ coincide con el parche actual
 mark_saved() {
     git -C src write-tree > src/.git/alacritab-tree
-    sha256sum < "$PATCH" > src/.git/alacritab-patch
+    patch_sum > src/.git/alacritab-patch
 }
 
 # Comprueba que no hay en src/ cambios que falten en el parche
@@ -75,7 +78,7 @@ check_src() {
     [ "$(git -C src rev-parse HEAD)" = "$(git -C src rev-parse -q --verify "refs/tags/$ALACRITTY^{commit}")" ] \
         || die "src/ no es de Alacritty $ALACRITTY. Copia tus cambios de src/ si los hay, borra src/ y ejecuta 'preparar'."
     [ ! -e src/.git/alacritab-patch ] \
-        || [ "$(cat src/.git/alacritab-patch)" = "$(sha256sum < "$PATCH")" ] \
+        || [ "$(cat src/.git/alacritab-patch)" = "$(patch_sum)" ] \
         || die "El parche ha cambiado desde que se creo src/. Copia tus cambios de src/ si los hay, borra src/ y ejecuta 'preparar'."
 }
 
@@ -89,8 +92,9 @@ save() {
         die "Quedan conflictos sin resolver en esos archivos."
     fi
     git -C src add -A
-    src_diff > "$PATCH.new"
-    [ -s "$PATCH.new" ] || { rm "$PATCH.new"; die "src/ no tiene ningun cambio."; }
+    ! git -C src diff --cached --quiet HEAD -- || die "src/ no tiene ningun cambio."
+    # Conserva la cabecera del parche, que explica los cambios de cada archivo
+    { sed '/^diff --git /,$d' "$PATCH"; src_diff; } > "$PATCH.new"
     mv "$PATCH.new" "$PATCH"
     mark_saved
     echo "Guardado en patches/tabs.patch"

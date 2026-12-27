@@ -1,92 +1,93 @@
 # Alacritab
 
-[Alacritty](https://github.com/alacritty/alacritty) con pestañas, cambiando lo
-mínimo. Se puede instalar junto al Alacritty original.
+**English** | [Español](README.es.md)
 
-**Alacritab existe gracias a Alacritty.** Casi todo el código es suyo; aquí solo
-se añaden las pestañas, que programó Max Kupriianov para
-[alacritty-tabs](https://github.com/xlab/alacritty-tabs). Si no las necesitas,
-usa el original.
+[Alacritty](https://github.com/alacritty/alacritty) with tabs, changing as little
+as possible. It can be installed alongside the original Alacritty.
 
-> Proyecto **no oficial**, sin relación con el equipo de Alacritty. No les
-> envíes a ellos los fallos de Alacritab.
+**Alacritab exists thanks to Alacritty.** Almost all of the code is theirs; this
+project only adds the tabs, written by Max Kupriianov for
+[alacritty-tabs](https://github.com/xlab/alacritty-tabs). If you don't need them,
+use the original.
 
-![Icono](assets/alacritab.svg)
+> **Unofficial** project, not affiliated with the Alacritty team. Please don't
+> report Alacritab bugs to them.
 
-## Cómo funciona
+![Icon](assets/alacritab.svg)
 
-Este repositorio no contiene el código de Alacritty. Al compilar:
+## How it works
 
-1. descarga la versión oficial indicada en `VERSION`,
-2. aplica `patches/tabs.patch`, que añade las pestañas,
-3. ejecuta `rebrand.sh`, que cambia el nombre para que ambos convivan.
+This repository does not contain Alacritty's code. When building, it:
 
-La versión `0.17.0.1` es la primera revisión sobre Alacritty `0.17.0`.
+1. downloads the official version set in `VERSION`,
+2. applies `patches/tabs.patch`, which adds the tabs,
+3. runs `rebrand.sh`, which renames the program so that both can coexist.
 
-| Ruta | Contenido |
+Version `0.17.0.1` is the first revision based on Alacritty `0.17.0`.
+
+| Path | Contents |
 |---|---|
-| `VERSION` | Versión de Alacritty y revisión propia |
-| `alacritab.sh` | Todas las tareas; sin argumentos muestra la ayuda |
-| `patches/tabs.patch` | El código de las pestañas |
-| `rebrand.sh` | El cambio de nombre |
-| `packaging/` | AppImage y paquete para openSUSE (OBS) |
-| `examples/` | Configuración de ejemplo |
+| `VERSION` | Alacritty version and our own revision |
+| `alacritab.sh` | Every task; run it without arguments for help (in Spanish) |
+| `patches/tabs.patch` | The tabs code; its header explains what changes in each file |
+| `rebrand.sh` | The renaming |
+| `packaging/` | AppImage and openSUSE package (OBS) |
+| `examples/` | Example configuration |
 
-## Instalar
+## Install
 
-En la sección **Releases** hay dos archivos; elige uno.
+There are two files under **Releases**; pick one.
 
-### RPM para openSUSE Tumbleweed
+### RPM for openSUSE Tumbleweed
 
 ```sh
 sudo zypper install --allow-unsigned-rpm ./alacritab-*.rpm
 ```
 
-No está firmado y no se actualiza solo: para cada versión nueva hay que
-descargarlo e instalarlo otra vez.
+It is unsigned and does not update itself: download and install each new version
+again.
 
 ### AppImage
 
-Dale permiso de ejecución y ábrelo.
+Make it executable and open it.
 
-Guárdalo antes en su sitio definitivo, por ejemplo `~/Applications`. Al abrirlo
-crea dos archivos, para salir en el menú y para que Plasma muestre su icono en
-la ventana. Si lo mueves, se corrigen al volver a abrirlo.
+First put it where you want to keep it, for example `~/Applications`. When opened,
+it creates two files so that it appears in the menu and Plasma shows its icon on
+the window. If you move it, they are corrected the next time you open it.
 
 - `~/.local/share/applications/Alacritab.desktop`
 - `~/.local/share/icons/hicolor/scalable/apps/Alacritab.svg`
 
-Para que no los cree, ábrelo con `ALACRITAB_NO_DESKTOP=1`. Si dejas de usar el
-AppImage o pasas al RPM, borra el AppImage y esos dos archivos.
+To prevent this, open it with `ALACRITAB_NO_DESKTOP=1`. If you stop using the
+AppImage or switch to the RPM, delete the AppImage and those two files.
 
-## Configurar
+## Configure
 
-La configuración va en `~/.config/alacritab/alacritab.toml`. Admite todas las
-opciones de Alacritty más la sección `[tabs]`; mira `examples/alacritab.toml`.
-Las pestañas son siempre rectangulares; se pueden cambiar sus colores, la letra y
-el texto.
+The configuration lives in `~/.config/alacritab/alacritab.toml`. It accepts every
+Alacritty option plus the `[tabs]` section; see `examples/alacritab.toml`. Tabs
+are always rectangular; you can change their colors, font style and text.
 
-### Atajos de teclado
+### Keyboard shortcuts
 
-| Pestañas | Atajo |
+| Tabs | Shortcut |
 |---|---|
-| Nueva | `Ctrl+Shift+T` |
-| Cerrar | `Ctrl+Shift+W` |
-| Ir a la 1, 2… 9 | `Alt+1`, `Alt+2`… `Alt+9` |
-| Siguiente | `Ctrl+Tab` o `Ctrl+Shift+→` |
-| Anterior | `Ctrl+Shift+Tab` o `Ctrl+Shift+←` |
-| Mover adelante / atrás | `Ctrl+Shift+AvPág` / `Ctrl+Shift+RePág` |
-| Cambiar el nombre | `Ctrl+Shift+Alt+T` |
+| New | `Ctrl+Shift+T` |
+| Close | `Ctrl+Shift+W` |
+| Go to tab 1, 2… 9 | `Alt+1`, `Alt+2`… `Alt+9` |
+| Next | `Ctrl+Tab` or `Ctrl+Shift+→` |
+| Previous | `Ctrl+Shift+Tab` or `Ctrl+Shift+←` |
+| Move forward / backward | `Ctrl+Shift+PageDown` / `Ctrl+Shift+PageUp` |
+| Rename | `Ctrl+Shift+Alt+T` |
 
-| Terminal | Atajo |
+| Terminal | Shortcut |
 |---|---|
-| Copiar / pegar | `Ctrl+Shift+C` / `Ctrl+Shift+V` |
-| Buscar adelante / atrás | `Ctrl+Shift+F` / `Ctrl+Shift+B` |
-| Agrandar / reducir la letra | `Ctrl++` / `Ctrl+-` |
-| Tamaño de letra original | `Ctrl+0` |
+| Copy / paste | `Ctrl+Shift+C` / `Ctrl+Shift+V` |
+| Search forward / backward | `Ctrl+Shift+F` / `Ctrl+Shift+B` |
+| Increase / decrease font size | `Ctrl++` / `Ctrl+-` |
+| Reset font size | `Ctrl+0` |
 
-La lista completa está en `man alacritab-bindings`. Para que un atajo llegue al
-programa que estés usando en vez de a Alacritab:
+The full list is in `man alacritab-bindings`. To send a shortcut to the program
+you are running instead of Alacritab:
 
 ```toml
 [keyboard]
@@ -95,9 +96,9 @@ bindings = [
 ]
 ```
 
-## Compilar
+## Build
 
-En openSUSE Tumbleweed:
+On openSUSE Tumbleweed:
 
 ```sh
 sudo zypper install git curl python3 cargo rust cmake gcc-c++ freetype-devel \
@@ -105,33 +106,34 @@ sudo zypper install git curl python3 cargo rust cmake gcc-c++ freetype-devel \
 ./alacritab.sh appimage
 ```
 
-## Cambiar algo de las pestañas
+## Change the tabs
 
 ```sh
-./alacritab.sh preparar     # deja el código en src/
-# edita los archivos de src/
-./alacritab.sh probar
-./alacritab.sh guardar      # actualiza patches/tabs.patch
+./alacritab.sh preparar     # puts the code in src/
+# edit the files in src/
+./alacritab.sh probar       # runs the tests
+./alacritab.sh guardar      # updates patches/tabs.patch
 ```
 
-Sube `REVISION` en `VERSION`, haz commit y publica.
+If needed, update the header of the patch. Then increase `REVISION` in `VERSION`,
+commit and publish.
 
-## Pasar a una versión nueva de Alacritty
+## Move to a new Alacritty version
 
-Una tarea semanal avisa con una incidencia cuando sale una versión nueva.
+A weekly job opens an issue when a new version is released.
 
 ```sh
-./alacritab.sh actualizar
-./alacritab.sh probar
+./alacritab.sh actualizar   # moves to the latest version
+./alacritab.sh probar       # runs the tests
 ```
 
-Si hay conflictos, el script dice en qué archivos. Corrígelos en `src/` y
-ejecuta `./alacritab.sh guardar`.
+If there are conflicts, the script lists the affected files. Fix them in `src/`
+and run `./alacritab.sh guardar`.
 
-## Publicar
+## Publish
 
-La etiqueta debe coincidir con `VERSION`. GitHub crea la versión con el
-AppImage y el RPM.
+The tag must match `VERSION`. GitHub creates the release with the AppImage and
+the RPM.
 
 ```sh
 git commit -am "Alacritab 0.17.0.9"
@@ -139,11 +141,11 @@ git tag v0.17.0.9
 git push origin main v0.17.0.9
 ```
 
-## Créditos y licencia
+## Credits and license
 
-- [Alacritty](https://github.com/alacritty/alacritty), de sus autores.
-- Las pestañas vienen de [alacritty-tabs](https://github.com/xlab/alacritty-tabs),
-  de Max Kupriianov, adaptadas a las versiones estables de Alacritty.
+- [Alacritty](https://github.com/alacritty/alacritty), by its authors.
+- The tabs come from [alacritty-tabs](https://github.com/xlab/alacritty-tabs), by
+  Max Kupriianov, adapted to Alacritty's stable versions.
 
-Licencia Apache 2.0, igual que Alacritty. Cambios respecto al original: se han
-añadido pestañas y se ha cambiado el nombre del programa.
+Apache 2.0 license, like Alacritty. Changes from the original: tabs were added
+and the program was renamed.

@@ -1,3 +1,40 @@
+Alacritab: tabs for Alacritty
+
+Based on alacritty-tabs by Max Kupriianov. "alacritab.sh guardar" keeps this
+header; update it by hand when the changes below no longer match.
+
+alacritty/src/config/
+  bindings.rs     New tab actions (close, move, rename) and default shortcuts.
+  mod.rs          Registers the tabs module.
+  tabs.rs         New file: options of the [tabs] section and their defaults.
+  ui_config.rs    Adds [tabs] to the configuration.
+
+alacritty/src/display/
+  damage.rs       Resizes damage tracking to match the active tab. Fixes a crash
+                  when the tab bar appears or disappears.
+  hint.rs         Ignores hyperlink lookups outside the terminal.
+  mod.rs          Draws the tab bar and the title editor, reserves their lines and
+                  finds the tab under the mouse. Also fixes a column count that
+                  was copied from the line count.
+
+alacritty/src/
+  event.rs        Tags terminal events with their tab and adds the tab events.
+                  Closing the last tab closes the window.
+  message_bar.rs  Lets the close confirmation go ahead of other messages.
+  window_context.rs
+                  Core of the patch: each window holds a list of tabs, each with
+                  its own shell. Opens, closes, moves, selects and renames them,
+                  and asks before closing a window with several tabs.
+
+alacritty/src/input/
+  keyboard.rs     Keys for the title editor and the close confirmation.
+  mod.rs          Runs the tab actions, handles clicks on the tab bar and keeps
+                  the mouse position inside the terminal.
+
+extra/man/
+  alacritty-bindings.5.scd   Documents the default shortcuts.
+  alacritty.5.scd            Documents [tabs] and the tab actions.
+
 diff --git a/alacritty/src/config/bindings.rs b/alacritty/src/config/bindings.rs
 index 25903bea8ea3b441671ad1a42e0132a63bdb7941..0a430c58e9eeedc17e66f5d5fde8241dc8b5f677 100644
 --- a/alacritty/src/config/bindings.rs
